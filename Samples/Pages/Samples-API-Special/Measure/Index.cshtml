@@ -1,0 +1,115 @@
+﻿@page
+@using TatukGIS.NDK.ASPNET.Controllers
+@model Samples.Pages.Samples_API_Special.Measure.IndexModel
+@{
+    ViewData["Title"] = "Home page";
+}
+
+
+<script type="text/javascript">
+    function GIS_FullExtent_Click() {
+        GIS.SendGisCommand("FullExtent");
+    }
+    function GIS_ZoomIn_Click() {
+        GIS.SendGisCommand("ZoomIn");
+    }
+    function GIS_ZoomOut_Click() {
+        GIS.SendGisCommand("ZoomOut");
+    }
+
+    function btnOptionClick(_option) {
+        GIS.SendToHandler("?handler=OptionsClick", { gis_id: GIS.Id, option: _option });
+    }
+
+    function GIS_Load() {
+        GIS.OnAfterSelect = (idGis) => {
+
+        };
+    }
+
+</script>
+
+<h1>Measuring Distance & Area</h1>
+<h2 class="comment"><a href="../Samples-API-Special">Special API samples</a></h2>
+<br />
+
+<table cellspacing="0" cellpadding="0" border="0">
+    <tbody>
+        <tr>
+            <td>
+                <div id="UpdatePanel1" class="form-group mb-2 mr-sm-2">
+                    <img id="GIS_FullExtent" onclick="GIS_FullExtent_Click()" src="~/Images/fullextent.gif" />
+                    <img id="GIS_ZoomIn" onclick="GIS_ZoomIn_Click()" src="~/Images/zoomin.gif" />
+                    <img id="GIS_ZoomOut" onclick="GIS_ZoomOut_Click()" src="~/Images/zoomout.gif" />
+                </div>
+            </td>
+        </tr>
+        <tr>
+            <td>
+                <gis-viewer-web id="@Model.GIS.Id" height="320px" width="480px" image-format="Png" border-style="solid" border-color="#999999" border-width="1px" on-load="GIS_Load()">
+                </gis-viewer-web>
+            </td>
+        </tr>
+    </tbody>
+</table>
+
+<div id="UpdatePanel2">
+
+    <table id="GIS_Options">
+        <tbody>
+            <tr>
+                <td>
+                    <input id="Options0" type="radio" name="GIS_Options" value="1" onclick="btnOptionClick(this.value)" checked="checked" />
+                    <label id="Options0">Zoom</label>
+                </td>
+                <td>
+                    <input id="Options1" type="radio" name="GIS_Options" value="2" onclick="btnOptionClick(this.value)" />
+                    <label id="Options1">Distance</label>
+                </td>
+                <td>
+                    <input id="Options2" type="radio" name="GIS_Options" value="3" onclick="btnOptionClick(this.value)" />
+                    <label id="Options2">Area</label>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <input id="PointsCount" type="hidden" value="0" />
+</div>
+
+<div id="UpdatePanel3">
+
+    <table id="Table_Dist" style="background-color:#CCCCCC;border-color:#999999;border-width:1px;border-style:solid;width:484px;">
+        <tbody>
+            <tr>
+                <td>
+                    <span id="Lbl_Desc" style="font-weight:bold;">Measuring :</span>
+                    <br>
+                    <span id="Lbl_Distance"></span>
+                    <br>
+                    <span id="Lbl_Area"></span>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+
+</div>
+
+<div class="desc">
+    <hr />
+    <p>
+        This sample demonstrates how to create a tool to perform the on-line
+        measurement of distances and areas. The WKT format is used to remember
+        the shapes.
+    </p>
+    <p>
+        The measurement line or polygon drawn by the on-line user can be
+        complex, drawn from an unlimited number of vertices.
+    </p>
+    <p>
+        Zoom in a bit on is map sample and try drawing a polygon to measure
+        an area or a line to measure a distance.
+    </p>
+
+    <hr />
+
+</div>

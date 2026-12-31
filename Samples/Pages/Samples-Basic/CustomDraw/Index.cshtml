@@ -1,0 +1,61 @@
+﻿@page
+@using TatukGIS.NDK.ASPNET.Controllers
+@model Samples.Pages.Samples_Basic.CustomDraw.IndexModel
+@{
+    ViewData["Title"] = "Home page";
+}
+
+<script type="text/javascript">
+    function GIS_FullExtent_Click() {
+        GIS.SendGisCommand("FullExtent");
+    }
+    function GIS_ZoomIn_Click() {
+        GIS.SendGisCommand("ZoomIn");
+    }
+    function GIS_ZoomOut_Click() {
+        GIS.SendGisCommand("ZoomOut");
+    }
+</script>
+
+<h1>Custom draw with the map renderer</h1>
+<h2 class="comment"><a href="../Samples-Basic">Simple Samples</a></h2>
+<br />
+
+    <table style="width: 237px; height: 204px" cellspacing="0" cellpadding="0" border="0">
+        <tbody>
+            <tr>
+                <td>
+                    <div id="UpdatePanel1" class="form-group mb-2 mr-sm-2">
+                        <img id="GIS_FullExtent" onclick="GIS_FullExtent_Click()" src="~/Images/fullextent.gif" />
+                        <img id="GIS_ZoomIn" onclick="GIS_ZoomIn_Click()" src="~/Images/zoomin.gif" />
+                        <img id="GIS_ZoomOut" onclick="GIS_ZoomOut_Click()" src="~/Images/zoomout.gif" />
+                    </div>
+                </td>
+            </tr>
+            <tr>
+                <td>
+                    <gis-viewer-web id="@Model.GIS.Id" height="320px" width="480px" image-format="Png" border-style="solid" border-color="#999999" border-width="1px">
+                    </gis-viewer-web>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <div class="desc">
+        <hr />
+
+        <p>
+            This sample shows how to draw your own graphics over the map with the
+            TatukGIS Developer Kernel for ASP.NET Core.
+        </p>
+        <p>
+            The <code>AfterPaintRenderer</code> event gives the renderer of the map after it is drawn.
+            Its canvas (<code>CanvasFont</code>, <code>CanvasPen</code>, <code>CanvasBrush</code>,
+            <code>CanvasDrawText</code>, <code>CanvasDrawEllipse</code> and more) draws with every
+            renderer, on Windows and on Linux.
+        </p>
+        <p>
+            In this sample we simply display the current time in the upper corner and
+            draw a semitransparent yellow ellipse with a red outline.
+        </p>
+        <hr />
+    </div>

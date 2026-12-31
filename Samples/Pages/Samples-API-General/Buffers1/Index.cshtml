@@ -1,0 +1,89 @@
+﻿@page
+@using TatukGIS.NDK.ASPNET.Controllers
+@model Samples.Pages.Samples_API_General.Buffers1.IndexModel
+@{
+    ViewData["Title"] = "Home page";
+}
+
+<script type="text/javascript">
+    function GIS_FullExtent_Click() {
+        GIS.SendGisCommand("FullExtent");
+    }
+    function GIS_ZoomIn_Click() {
+        GIS.SendGisCommand("ZoomIn");
+    }
+    function GIS_ZoomOut_Click() {
+        GIS.SendGisCommand("ZoomOut");
+    }
+
+    function Button_Click(val) {
+        var uid = parseInt(document.getElementById("ShapeId").value);
+        document.getElementById("BufferValue").value = val;
+        GIS.SendToHandler("?handler=ButtonClick", { gis_id: GIS.Id, buffer: val, shapeUid: uid });
+    }
+
+    function updateClass(btn) {
+        var c = document.getElementById("UpdatePanel2").children;
+        for (var i = 0; i < c.length; i++)
+        {
+            c[i].classList.remove('btn-primary');
+            c[i].classList.add('btn-secondary');
+        }
+
+        btn.classList.remove('btn-secondary');
+        btn.classList.add('btn-primary');
+    }
+</script>
+
+<h1>Create buffers</h1>
+<h2 class="comment"><a href="../Samples-API-General">General API samples</a></h2>
+<br />
+
+<table cellspacing="0" cellpadding="0" border="0">
+    <tbody>
+        <tr>
+            <td>
+                <div id="UpdatePanel1" class="form-group mb-2 mr-sm-2">
+                    <img id="GIS_FullExtent" onclick="GIS_FullExtent_Click()" src="~/Images/fullextent.gif" />
+                    <img id="GIS_ZoomIn" onclick="GIS_ZoomIn_Click()" src="~/Images/zoomin.gif" />
+                    <img id="GIS_ZoomOut" onclick="GIS_ZoomOut_Click()" src="~/Images/zoomout.gif" />
+                </div>
+            </td>
+        </tr>
+        <tr>
+            <td>
+                <gis-viewer-web id="@Model.GIS.Id" height="320px" width="480px" image-format="Png" border-style="solid" border-color="#999999" border-width="1px">
+                </gis-viewer-web>
+            </td>
+        </tr>
+    </tbody>
+</table>
+
+<p>
+    <div id="UpdatePanel2">
+        <button id="Button0" type="button" class="btn btn-primary btn-sm active" onclick="Button_Click(0);updateClass(this);">without buffer</button>
+        <button id="Button1" type="button" class="btn btn-secondary btn-sm" onclick="Button_Click(-20);updateClass(this);">-20</button>
+        <button id="Button2" type="button" class="btn btn-secondary btn-sm" onclick="Button_Click(-10);updateClass(this);">-10</button>
+        <button id="Button3" type="button" class="btn btn-secondary btn-sm" onclick="Button_Click(-5);updateClass(this);">-5</button>
+        <button id="Button4" type="button" class="btn btn-secondary btn-sm" onclick="Button_Click(-2);updateClass(this);">-2</button>
+        <button id="Button5" type="button" class="btn btn-secondary btn-sm" onclick="Button_Click(1);updateClass(this);"> 1</button>
+        <button id="Button6" type="button" class="btn btn-secondary btn-sm" onclick="Button_Click(2);updateClass(this);"> 2</button>
+        <button id="Button7" type="button" class="btn btn-secondary btn-sm" onclick="Button_Click(5);updateClass(this);"> 5</button>
+        <button id="Button8" type="button" class="btn btn-secondary btn-sm" onclick="Button_Click(10);updateClass(this);">10</button>
+        <button id="Button9" type="button" class="btn btn-secondary btn-sm" onclick="Button_Click(20);updateClass(this);">20</button>
+        <input type="hidden" asp-for="ShapeId" />
+        <input type="hidden" asp-for="BufferValue" />
+    </div>
+</p>
+
+<div class="desc">
+    <hr>
+    <p>
+        This sample demonstrates the creation of buffers and buffer
+        size from a polygon shape using the TGIS_Topology class MakeBuffer function.
+    </p>
+    <p>
+        Select one of the polygon shapes and then specify the size of the buffer.
+    </p>
+    <hr>
+</div>

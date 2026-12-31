@@ -1,0 +1,160 @@
+﻿@page
+@using TatukGIS.NDK.ASPNET.Controllers
+@model Samples.Pages.Samples_API_Special.LeafletEx.IndexModel
+@{
+    ViewData["Title"] = "Home page";
+}
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+        integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+
+<h1>Leaflet map with a canvas layer using GIS map</h1>
+<h2 class="comment"><a href="../Samples-API-Special">Special API samples</a></h2>
+<br />
+
+<table cellspacing="0" cellpadding="0" border="0">
+    <tbody>
+        <tr>
+            <td style="display:none">
+                <gis-viewer-web id="@Model.GIS.Id" rendering-mode="Html5" width="640px" height="480px" image-format="Png" border-style="solid" border-color="#999999" border-width="1px" back-color="Transparent">
+                </gis-viewer-web>
+            </td>
+            <td colspan="2">
+                <div id="mapid" style="width: 640px; height: 480px;"></div>
+            </td>
+        </tr>
+        <tr>
+        </tr>
+    </tbody>
+</table>
+
+
+<div class="desc">
+    <hr />
+    <p>
+        This sample demonstrates how to add a leaflet map with canvas layer using GIS map.
+    </p>
+    <p>
+        Steps to enable leaflet and configure styling :
+        <br />
+        <ul>
+            <li>Page options :</li>
+            <ul>
+                <li>In OnGet request set <br />ViewData["LeafletCSS"] = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.css";</li>
+                <li> In _Layout.cshtml set <br />link rel="stylesheet" href="@ViewData["LeafletCSS"]" </li>
+                <li>Mapbox background: set the Mapbox:AccessToken configuration value (appsettings.json, user secrets or
+                    the Mapbox__AccessToken environment variable); without it the background is OpenStreetMap</li>
+            </ul>
+            <li>Viewer server side options :</li>
+            <ul>
+                <li>RestrictedDrag = false</li>
+                <li>Color = Transparent</li>
+                <li>CS = 3785</li>
+            </ul>
+            <br />
+        </ul>
+    </p>
+    <hr />
+</div>
+
+<script src="~/js/L.CanvasLayer.js"></script>
+<script>
+    window.onload = function () {
+        var mymap = L.map('mapid').setView([52.6, 18.82], 6);
+
+        // the background: Mapbox streets with a token from the configuration, otherwise OpenStreetMap
+        var mapboxToken = @Json.Serialize(Model.MapboxToken);
+        if (mapboxToken) {
+            L.tileLayer('https://api.mapbox.com/styles/v1/{id}/tiles/{z}/{x}/{y}?access_token={accessToken}', {
+                maxZoom: 18,
+                attribution: 'Map data &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors, ' +
+                    'Imagery &copy <a href="https://www.mapbox.com/">Mapbox</a>',
+                id: 'mapbox/streets-v11',
+                accessToken: mapboxToken,
+                tileSize: 512,
+                zoomOffset: -1
+            }).addTo(mymap);
+        } else {
+            L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                maxZoom: 19,
+                attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+            }).addTo(mymap);
+        }
+
+        L.canvasLayer().delegate(this).addTo(mymap);
+    };
+
+    var oldPos = { x: 0, y: 0, l: 0 };
+    var ignoreDraw = false;
+
+    function onDrawLayer(info) {
+        const ctx = info.canvas.getContext('2d');
+        const
+            topLeft = L.canvasLayer().LatLonToMercator(info.bounds._northEast),
+            bottomRight = L.canvasLayer().LatLonToMercator(info.bounds._southWest),
+            xmax = topLeft.x,
+            ymax = topLeft.y,
+            xmin = bottomRight.x,
+            ymin = bottomRight.y;
+
+        if (oldPos.l === 0) {
+            oldPos.l = info.zoom;
+        }
+
+        if ((info.canvas._leaflet_pos) && (oldPos.l === info.zoom)) {
+            if (!ignoreDraw) {
+                ctx.clearRect(0, 0, info.canvas.width, info.canvas.height);
+                const oldImg = GIS.Renderer.getCanvas(0);
+                const offx = (ctx.canvas._leaflet_pos.x - oldPos.x) * -1;
+                const offy = (ctx.canvas._leaflet_pos.y - oldPos.y) * -1;
+                ctx.drawImage(oldImg, offx, offy, info.canvas.width, info.canvas.height);
+            }
+            oldPos.x = ctx.canvas._leaflet_pos.x;
+            oldPos.y = ctx.canvas._leaflet_pos.y;
+            ignoreDraw = false;
+        }
+        else if (oldPos.l !== info.zoom) {
+            ctx.clearRect(0, 0, info.canvas.width, info.canvas.height);
+            const oldImg = GIS.Renderer.getCanvas(0);
+            const gisExt = GIS.VisibleExtent();
+            const point1 = new L.Point(gisExt.XMin, gisExt.YMin);
+            const point2 = new L.Point(gisExt.XMax, gisExt.YMax);
+            const latlng1 = L.Projection.SphericalMercator.unproject(point1);
+            const latlng2 = L.Projection.SphericalMercator.unproject(point2);
+            const
+                gis_topLeft = info.layer._map.latLngToContainerPoint(latlng1),
+                gis_bottomRight = info.layer._map.latLngToContainerPoint(latlng2);
+            const
+                gis_rect_xmin = gis_topLeft.x,
+                gis_rect_ymax = gis_topLeft.y,
+                gis_rect_xmax = gis_bottomRight.x,
+                gis_rect_ymin = gis_bottomRight.y;
+            ctx.drawImage(oldImg, 0, 0, parseInt(GIS.Width), parseInt(GIS.Height), gis_rect_xmin, gis_rect_ymin, gis_rect_xmax - gis_rect_xmin, gis_rect_ymax - gis_rect_ymin);
+
+            ignoreDraw = true;
+        }
+
+        if (oldPos.l === info.zoom) {
+            GIS.CustomCanvas = ctx;
+            GIS.SendGisCommand('VisibleExtent', [xmin, ymin, xmax, ymax]);
+        }
+        oldPos.l = info.zoom;
+        oldBounds = info.layer._map.getBounds();
+    };
+
+    GIS.OnEndRequest = function (sender) {
+        const split_result = getWrapperLine('GIS').split(";");
+        const src = window.location.protocol + "//" + window.location.host + split_result[0];
+        const w = split_result[5];
+        const h = split_result[6];
+
+        const img = new Image();
+        img.src = src;
+        img.onload = function () {
+            if (GIS.CustomCanvas) {
+                GIS.CustomCanvas.clearRect(0, 0, w, h);
+                GIS.CustomCanvas.drawImage(img, 0, 0, w, h);
+            }
+        };
+    }
+</script>

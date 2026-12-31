@@ -1,0 +1,82 @@
+﻿@page
+@using TatukGIS.NDK.ASPNET.Controllers
+@model Samples.Pages.Samples_API_General.MiniMap.IndexModel
+@{
+    ViewData["Title"] = "Home page";
+}
+
+<script type="text/javascript">
+    function refreshMiniMap() {
+        GISm.SendGisCommand("Draw");
+    }
+
+    function GIS_FullExtent_Click() {
+        GIS.SendGisCommand("FullExtent", null, refreshMiniMap);
+    }
+    function GIS_ZoomIn_Click() {
+        GIS.SendGisCommand("ZoomIn", null, refreshMiniMap);
+    }
+    function GIS_ZoomOut_Click() {
+        GIS.SendGisCommand("ZoomOut", null, refreshMiniMap);
+    }
+
+    function GIS_Load() {
+        GIS.OnAfterChange = (idGis) => {
+            GISm.SendGisCommand("Draw");
+        };
+    }
+
+    function GISm_Load() {
+        GISm.OnAfterSelect = (idGis) => {
+            GIS.SendGisCommand("Draw");
+        };
+    }
+
+</script>
+
+<h1>Mini Map</h1>
+<h2 class="comment"><a href="../Samples-API-General">General API samples</a></h2>
+<br />
+
+<table style="border: 1px">
+    <tbody>
+        <tr>
+            <td>
+                <div id="UpdatePanel1" class="form-group mb-2 mr-sm-2">
+                    <img id="GIS_FullExtent" onclick="GIS_FullExtent_Click()" src="~/Images/fullextent.gif" />
+                    <img id="GIS_ZoomIn" onclick="GIS_ZoomIn_Click()" src="~/Images/zoomin.gif" />
+                    <img id="GIS_ZoomOut" onclick="GIS_ZoomOut_Click()" src="~/Images/zoomout.gif" />
+                </div>
+            </td>
+        </tr>
+        <tr>
+            <td rowspan="2">
+                <gis-viewer-web id="@Model.GIS.Id" height="320px" width="480px" image-format="Png" border-style="solid" border-color="#999999" border-width="1px" on-load="GIS_Load()">
+                </gis-viewer-web>
+            </td>
+            <td>
+                <gis-viewer-web id="@Model.GISm.Id" height="118px" width="100px" image-format="Png" border-style="solid" border-color="#999999" border-width="1px" on-load="GISm_Load()">
+                </gis-viewer-web>
+                
+                <br />
+                <gis-legend-web id="@Model.GIS_Legend.Id" width="100px" height="199px" image-format="Png" border-style="solid" border-color="#999999" border-width="1px">
+                </gis-legend-web>
+
+            </td>
+        </tr>
+    </tbody>
+</table>
+
+<div class="desc">
+    <hr />
+    <p>
+        This sample demonstrates how to incorporate two on-line map views
+        (TGIS_ViewerWeb) from one web site. The second map view is the mini-map,
+        which was created from the sample file that is displayed in the main map
+        window. If multiple layers are presented in the main map window, the
+        mini-map window would typically display only one of those layers. Viewing
+        in the main map window can be navigated by simply clicking on the desired
+        location on the mini-map.
+    </p>
+    <hr />
+</div>

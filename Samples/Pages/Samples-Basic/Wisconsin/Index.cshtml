@@ -1,0 +1,161 @@
+﻿@page
+@using TatukGIS.NDK.ASPNET.Controllers
+@model Samples.Pages.Samples_Basic.Wisconsin.IndexModel
+@{
+    ViewData["Title"] = "Home page";
+}
+
+<script type="text/javascript">
+    function GIS_FullExtent_Click() {
+        GIS.SendGisCommand("FullExtent");
+    }
+    function GIS_ZoomIn_Click() {
+        GIS.SendGisCommand("ZoomIn");
+    }
+    function GIS_ZoomOut_Click() {
+        GIS.SendGisCommand("ZoomOut");
+    }
+
+    function submitChanges(id, a) {
+        GIS.SendToHandler("?handler=UpdateMap", { gis_id: GIS.Id, theme: id, analysis: a });
+        if (id == 4)
+            $("#DropDownListAnalysis").show()
+        else
+            $("#DropDownListAnalysis").hide();
+    }
+    function submitChangesCounty(_name) {
+        GIS.SendToHandler("?handler=UpdateCounty", { gis_id: GIS.Id, name: _name });
+    }
+    function submitChangesAnalysis(_analysis) {
+        GIS.SendToHandler("?handler=UpdateAnalysis", { gis_id: GIS.Id, analysis: _analysis });
+    }
+</script>
+
+<h1>Wisconsin Thematic Map</h1>
+<h2 class="comment"><a href="../Samples-Basic">Simple Samples</a></h2>
+<br />
+
+<table cellspacing="0" cellpadding="0" border="0">
+    <tbody>
+        <tr>
+            <td>
+                <div id="UpdatePanel1" class="form-group mb-2 mr-sm-2">
+                    <img id="GIS_FullExtent" onclick="GIS_FullExtent_Click()" src="~/Images/fullextent.gif" />
+                    <img id="GIS_ZoomIn" onclick="GIS_ZoomIn_Click()" src="~/Images/zoomin.gif" />
+                    <img id="GIS_ZoomOut" onclick="GIS_ZoomOut_Click()" src="~/Images/zoomout.gif" />
+                </div>
+            </td>
+        </tr>
+        <tr>
+            <td>
+                <gis-viewer-web id="@Model.GIS.Id" height="440px" width="520px" image-format="Png" border-style="solid" border-color="#999999" border-width="1px">
+                </gis-viewer-web>
+                <gis-legend-web id="@Model.GIS_Legend.Id" height="440px" width="260px" image-format="Png" border-style="solid" border-color="#999999" border-width="1px">
+                </gis-legend-web>
+            </td>
+        </tr>
+    </tbody>
+</table>
+
+<div class="comment">
+    <div id="UpdatePanel2">
+        <table ID="Table1" style="background-color: #E9E9E9; width: 555px;">
+            <tbody>
+                <tr>
+                    <td>
+                        <span id="LabelTheme" class="bold" style="font-weight:bold;">Choose thematic map</span>
+                    </td>
+                </tr>
+                <tr>
+                    <td>
+                        <input type="radio" id="btnForest" checked="checked" onclick="submitChanges(1,0)" name="map" />
+                        <label for="btnForest">Forest Area & Types</label>
+                    </td>
+                </tr>
+                <tr>
+                    <td>
+                        <input type="radio" id="btnNIPF" onclick="submitChanges(2,0)" name="map" />
+                        <label for="btnNIPF" style="max-width: 480px; word-wrap: break-word">NIPF Inclusion in Forest Tax Law Program</label>
+                    </td>
+                </tr>
+                <tr>
+                    <td>
+                        <input type="radio" id="btnFarms" onclick="submitChanges(3,0)" name="map" />
+                        <label for="btnFarms">Farms Area & Numbers/Price</label>
+                    </td>
+                </tr>
+                <tr>
+                    <td>
+                        <input type="radio" id="btnAnalysis" onclick="submitChanges(4, 1)" name="map" />
+                        <label for="btnAnalysis">Analysis</label>
+                    </td>
+                </tr>
+                <tr>
+                    <td>
+                        <select id="DropDownListAnalysis" asp-for="@Model.SelectedAnalysis" asp-items="@Model.AnalysisList" onchange="submitChangesAnalysis(this.value)" style="display:none; width:350px;">
+                        </select>
+                    </td>
+                </tr>
+                <tr>
+                    <td>
+                        <span id="LabelCounty" class="bold" style="font-weight:bold;">
+                            Find County
+                        </span>
+                    </td>
+                </tr>
+                <tr>
+                    <td>
+                        <select id="DropDownListCities" asp-for="@Model.SelectedCounty" asp-items="@Model.Counties" onchange="submitChangesCounty(this.value)" style="width:200px;">
+                        </select>
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+
+    </div>
+</div>
+
+<div class="desc">
+    <hr />
+    <p>
+        This sample is created from a small (1.5 MB) SHP format file, with attributes containing
+        various data, of the country boundaries in the State of Wisconsin. This sample shows
+        the following functionality:
+    </p>
+    <ul>
+        <li>
+            A colored-gradient value theme reflecting an attribute value information (see total
+            forest area and total farm area)
+        </li>
+        <li>
+            Presentation of bar (number of farms and price per acre) and pie charts (forest types)
+            to illustrate the relative composition of data
+        </li>
+        <li>
+            Legend possibilities
+        </li>
+        <li>
+            Multiple labels with appearance set-up (presenting county names, population count,
+            number of cows, number of farms, price per acre)
+        </li>
+        <li>
+            Querying based on a numeric attribute value range (see the Analysis option)
+        </li>
+        <li>
+            Querying based on text attribute information (see Find County function)
+        </li>
+        <li>
+            DrawScope functionality (to zoom in to a set zoom level centered on the selected county)
+        </li>
+        <li>
+            Presentation, in table form, of the attributes that are associated with a selected
+            vector
+        </li>
+        <li>
+            Zooming in/out, centering, panning
+        </li>
+    </ul>
+    <p>
+    </p>
+    <hr />
+</div>

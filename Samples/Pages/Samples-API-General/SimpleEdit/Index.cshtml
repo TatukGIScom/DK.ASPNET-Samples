@@ -1,0 +1,277 @@
+﻿@page
+@model Samples.Pages.Samples_API_General.SimpleEdit.IndexModel
+@{
+    ViewData["Title"] = "Simple Edit";
+}
+
+<script type="text/javascript">
+
+    var myTimer;
+
+    function GIS_FullExtent_Click() {
+        GIS.SendGisCommand("FullExtent");
+    }
+    function GIS_ZoomIn_Click() {
+        GIS.SendGisCommand("ZoomIn");
+    }
+    function GIS_ZoomOut_Click() {
+        GIS.SendGisCommand("ZoomOut");
+    }
+
+    function doEndEdit(action) {
+        GIS.Editor.EndEdit();
+        if (GIS.Editor.CurrentShape) {
+            var res = GIS.Editor.CurrentShape.ExportToWKT();
+            var uid = GIS.Editor.CurrentUid;
+            if (uid === undefined)
+                uid = 0;
+            document.getElementById("ShapeUid").value = uid;
+            document.getElementById("ShapeWkt").value = res;
+        }
+        else {
+            document.getElementById("ShapeUid").value = 0;
+            document.getElementById("ShapeWkt").value = "";
+        }
+        $("#myForm").attr("data-ajax-url", "?handler=" + action);
+    }
+
+    // the values of the form, sent with the edited shape
+    function formValues() {
+        return {
+            caption: $("#UserCaption").val(), text: $("#UserText").val(),
+            int: $("#UserInt").val(), float: $("#UserFloat").val(), number: $("#UserNumber").val(),
+            date: $("#UserDate").val(), bool: document.getElementById("UserBool").checked
+        };
+    }
+
+    // Save: the shape of the editor and the values of the form go to the server with GIS.CommitEdit; the server
+    // saves them in its EditCommitEvent handler (see Index.cshtml.cs) and the map is drawn again
+    async function doSave() {
+        if (!document.getElementById("myForm").reportValidity())
+            return;
+        GIS.Editor.EndEdit();
+        const status = document.getElementById("lblSave");
+        let saved;
+        try {
+            saved = await GIS.CommitEdit("LayerEdit", formValues());
+        } catch (e) {
+            // the message ends with the status: 400 for a shape without points, 409 when the server refused it
+            status.textContent = "Not saved: " + (!GIS.Editor.CurrentShape ? "select or draw a shape first" :
+                                                  / 400 /.test(e.message) ? "the shape has no points" :
+                                                  "the server refused the values");
+            return;
+        }
+        status.textContent = "Saved: shape " + saved.uid;
+        // a new shape has a uid now: the next Save changes it instead of adding another shape
+        GIS.Editor.EditShape(GIS.Editor.CurrentShape, 0, saved.uid);
+        GIS.Editor.EndEdit();
+    }
+
+    // the server sends the yes/no value of a clicked shape as the text True or False: show it in the check box
+    function showBool() {
+        const box = document.getElementById("UserBool");
+        if ((box.value === "True") || (box.value === "False"))
+            box.checked = (box.value === "True");
+    }
+
+    function doModeSelect() {
+        GIS.Mode = TGIS_ViewerMode.Select;
+    }
+
+    function doModeEdit() {
+        GIS.Mode = TGIS_ViewerMode.Edit;
+    }
+
+    function doCreatePoint() {
+        GIS.Editor.EndEdit();
+        GIS.Editor.CreateEmptyShape(TGIS_ShapeType.Point);
+        doModeEdit();
+        clearFields();
+    }
+
+    function doCreateLine() {
+        GIS.Editor.EndEdit();
+        GIS.Editor.CreateEmptyShape(TGIS_ShapeType.Arc);
+        doModeEdit();
+        clearFields();
+    }
+
+    function doCreatePolygon() {
+        GIS.Editor.EndEdit();
+        GIS.Editor.CreateEmptyShape(TGIS_ShapeType.Polygon);
+        doModeEdit();
+        clearFields();
+    }
+
+    function clearFields() {
+        $("#UserBool").val("true");
+        $("#UserCaption").val("");
+        $("#UserText").val("");
+        $("#UserInt").val("0");
+        $("#UserFloat").val("0");
+        $("#UserNumber").val("0");
+        $("#UserDate").val("");
+    }
+
+    function updateResponse() {
+
+    }
+
+    function updateInternalFields(idGis, res) {
+        for (let name in res) {
+            const elem = document.getElementById(name);
+            if (elem !== null) {
+                const val = res[name];
+                if ((val !== null) && (val.startsWith('style.'))) {
+                    // style.background-image:url("ImageUrl")
+                    const estyle = val.slice(6);
+                    const sarr = estyle.split(":");
+                    elem.style[sarr[0]] = sarr[1];
+                } else if ((val !== null) && (val.startsWith('src.'))) {
+                    // src."ImageUrl"
+                    const src = val.slice(4);
+                    elem.src = src;
+                } else {
+                    elem.value = val;
+                }
+            }
+        }
+        TatukGIS_endRequest(idGis);
+    }
+
+    completed = (xhr, status) => {
+
+        var response = xhr.responseJSON;
+        updateInternalFields("GIS", response);
+        updateResponse();
+    };
+
+</script>
+
+<h1>Simple Edit</h1>
+<h2 class="comment"><a href="../Samples-API-General">General API samples</a></h2>
+<br />
+
+<table style="width: 237px; height: 204px" cellspacing="0" cellpadding="0" border="0">
+    <tbody>
+        <tr>
+            <td>
+                <div id="UpdatePanel1" class="form-group mb-2 mr-sm-2">
+                    <img id="GIS_FullExtent" onclick="GIS_FullExtent_Click()" src="~/Images/fullextent.gif" />
+                    <img id="GIS_ZoomIn" onclick="GIS_ZoomIn_Click()" src="~/Images/zoomin.gif" />
+                    <img id="GIS_ZoomOut" onclick="GIS_ZoomOut_Click()" src="~/Images/zoomout.gif" />
+                </div>
+            </td>
+        </tr>
+        <tr>
+            <td>
+                <gis-viewer-web id="@Model.GISId" height="320px" width="480px" image-format="Png" border-style="solid" border-color="#999999" border-width="1px">
+                </gis-viewer-web>
+            </td>
+        </tr>
+        <tr>
+            <td>
+                <span id="lblStatus" style="display:inline-block;font-size:XX-Small;width:408px;">Status bar</span>
+            </td>
+        </tr>
+    </tbody>
+</table>
+
+<div id="UpdatePanel1">
+
+    <input type="button" name="btnPoint" value="New point" onclick="doCreatePoint();" id="btnPoint" class="btn-sm btn-warning" />
+    <input type="button" name="btnLine" value="New line" onclick="doCreateLine();" id="btnLine" class="btn-sm btn-warning" />
+    <input type="button" name="bntPolygon" value="New polygon" onclick="doCreatePolygon();" id="bntPolygon" class="btn-sm btn-warning" />
+    <input type="button" name="bntSelect" value="Select" onclick="doModeSelect();" id="bntEndEdit" class="btn-sm btn-secondary" />
+    <input type="button" name="bntEndEdit" value="End edit" onclick="GIS.Editor.EndEdit();" id="bntEndEdit" class="btn-sm btn-secondary" />
+    <button onclick="GIS.SendToHandler('?handler=Edit',{id:'@Model.GISId'});" id="btnEdit" class="btn-sm btn-secondary">Edit mode</button>
+    <br />
+
+    <form id="myForm" method="post" data-ajax="true" data-ajax-method="post" data-ajax-begin="TatukGIS_beginRequest('GIS');" data-ajax-complete="completed">
+        <div id="pnlEdit" class="border col-sm-5">
+            <br />
+            <input asp-for="GISId" type="hidden" value="@Model.GISId">
+            <div class="form-group row" style="margin-bottom: 0;">
+                <label class="col-sm-2 col-form-label text-right " for="UserCaption">Caption </label>
+                <div class="col-sm-4">
+                    <input asp-for="UserCaption" placeholder="text" class="form-control-sm" required>
+                </div>
+            </div>
+            <div class="form-group row" style="margin-bottom: 0;">
+                <label class="col-sm-2 col-form-label text-right" for="UserText">Text </label>
+                <div class="col-sm-4">
+                    <input asp-for="UserText" placeholder="text" class="form-control-sm" required>
+                </div>
+            </div>
+            <div class="form-group row" style="margin-bottom: 0;">
+                <label class="col-sm-2 col-form-label text-right" for="UserInt">Integer </label>
+                <div class="col-sm-4">
+                    <input asp-for="UserInt" placeholder="integer" class="form-control-sm" required>
+                </div>
+            </div>
+            <div class="form-group row" style="margin-bottom: 0;">
+                <label class="col-sm-2 col-form-label text-right" for="UserFloat">Float </label>
+                <div class="col-sm-4">
+                    <input asp-for="UserFloat" type="number" step="any" placeholder="float" class="form-control-sm" required>
+                </div>
+            </div>
+            <div class="form-group row" style="margin-bottom: 0;">
+                <label class="col-sm-2 col-form-label text-right" for="UserNumber">Decimal </label>
+                <div class="col-sm-4">
+                    <input asp-for="UserNumber" type="number" step="any" placeholder="number" class="form-control-sm" required>
+                </div>
+            </div>
+            <div class="form-group row" style="margin-bottom: 0;">
+                <label class="col-sm-2 col-form-label text-right" for="UserDate">Date </label>
+                <div class="col-sm-6">
+                    <input asp-for="UserDate" type="date" placeholder="date" class="form-control-sm" required>
+                </div>
+            </div>
+            <div class="form-group row" style="margin-bottom: 0;">
+                <label class="col-sm-2 col-form-label text-right" for="UserBool">Boolean </label>
+                <div class="col-sm-2">
+                    <input asp-for="UserBool" placeholder="boolean" class="form-control-sm" value="checked">
+                </div>
+            </div>
+        </div>
+        <input type="hidden" asp-for="ShapeUid" />
+        <input type="hidden" asp-for="ShapeWkt" />
+
+        <button type="button" onclick="doSave()" id="btnSave" class="btn-sm btn-primary">Save</button>
+        <button type="submit" onclick="doEndEdit('Cancel')" id="btnCancel" class="btn-sm btn-success">Cancel</button>
+        <button type="submit" onclick="doEndEdit('Delete')" id="btnDelete" class="btn-sm btn-danger">Delete</button>
+        <span id="lblSave" class="ml-2"></span>
+
+    </form>
+</div>
+
+<div class="desc">
+    <hr />
+    <p>
+        This sample (specifically the sample code) shows how to provide
+        basic editing capability.
+    </p>
+    <p>
+        Click a shape to see its fields. In the edit mode a click starts the editing of the shape; "New point",
+        "New line" and "New polygon" draw a new shape. Save sends the shape and the values of the form with
+        <code>GIS.CommitEdit</code>; the server saves them in its <code>EditCommitEvent</code> handler. Each
+        browser session edits its own copy of the data.
+    </p>
+    <hr />
+</div>
+
+<script type="text/javascript">
+    // the map point under the mouse and the measures of the shape that is edited (texts with units)
+    function doMouseMove(pt, map) {
+        const m = GIS.Editor.GetMeasure();
+        let text = "";
+        if (m.Length > 0)
+            text += (m.Closed ? "Perimeter: " : "Distance: ") + m.LengthText;
+        if (m.Area > 0)
+            text += "\u00A0\u00A0Area: " + m.AreaText;
+        lblStatus.textContent = "(X: " + map.X.toFixed(0) + "\u00A0\u00A0Y: " + map.Y.toFixed(0) + ")\u00A0\u00A0" + text;
+    }
+
+    GIS.OnMouseMove = doMouseMove;
+    GIS.OnEndRequest = showBool;
+</script>

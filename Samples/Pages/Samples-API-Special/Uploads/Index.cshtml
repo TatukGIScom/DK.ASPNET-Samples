@@ -1,0 +1,276 @@
+﻿@page
+@model Samples.Pages.Samples_API_Special.Uploads.IndexModel
+@{
+    ViewData["Title"] = "Uploads";
+}
+
+<script>
+    // the page: a file of the user sent to the server, its layer zoomed, removed, and the attributes of a click
+    function el(_id) {
+        return document.getElementById(_id);
+    }
+
+    function setStatus(_text) {
+        el("Status").textContent = _text;
+    }
+
+    // a handler command; an answer { error } also when the request fails
+    async function ask(_gis, _name, _args) {
+        try {
+            const r = await _gis.Invoke(_name, _args);
+            return r || { error: "No answer." };
+        } catch (e) {
+            return { error: String(e.message || e) };
+        }
+    }
+
+    // a file to the page handler Upload (a form post: the form gives the antiforgery token); the map is then
+    // drawn again at the new layer
+    let uploading = false;
+    async function upload(_gis, _file) {
+        if (!_file || uploading)
+            return;
+        if (_file.size > 10 * 1024 * 1024) {
+            setStatus("The file is larger than 10 MB."); // the server checks it too
+            return;
+        }
+        const data = new FormData(el("frmUpload"));
+        data.set("file", _file, _file.name);
+        data.set("gis_id", _gis.Id);
+        uploading = true;
+        el("btnUpload").disabled = true;
+        setStatus("Reading " + _file.name + "...");
+        let r;
+        try {
+            const response = await fetch("?handler=Upload", { method: "POST", body: data });
+            if (response.status === 404) {
+                location.reload(); // the server no longer has the viewer
+                return;
+            }
+            r = response.ok ? await response.json() :
+                { error: response.status === 413 ? "The file is larger than 10 MB." : "The upload failed: HTTP " + response.status };
+        } catch (e) {
+            r = { error: "The upload failed: " + (e.message || e) };
+        } finally {
+            uploading = false;
+            el("btnUpload").disabled = false;
+        }
+        if (r.error) {
+            setStatus(r.error);
+            return;
+        }
+        setStatus(r.caption + ": " + r.features + " features, " + r.fields.length + " fields" +
+                  (r.links ? "; " + r.links + " links of the file not followed" : ""));
+        el("fileInput").value = "";
+        await ask(_gis, "zoom", { name: r.name });
+    }
+
+    // a small GeoJSON made here, for a try without a file
+    function sampleFile() {
+        const cities = [["Warsaw", 21.01, 52.23], ["Berlin", 13.40, 52.52], ["Prague", 14.42, 50.09],
+                        ["Vienna", 16.37, 48.21], ["Budapest", 19.04, 47.50]];
+        const features = cities.map(function (c) {
+            return { type: "Feature", properties: { name: c[0] }, geometry: { type: "Point", coordinates: [c[1], c[2]] } };
+        });
+        features.push({
+            type: "Feature", properties: { name: "Route" },
+            geometry: { type: "LineString", coordinates: cities.map(function (c) { return [c[1], c[2]]; }) }
+        });
+        const json = JSON.stringify({ type: "FeatureCollection", features: features });
+        return new File([json], "capitals.geojson", { type: "application/geo+json" });
+    }
+
+    // the layers of the files, with a button to zoom to each and one to remove it: after each map
+    let layersAsked = false;
+    async function showLayers(_gis) {
+        if (layersAsked)
+            return;
+        layersAsked = true;
+        const list = await ask(_gis, "layers");
+        layersAsked = false;
+        const body = el("tblLayers").tBodies[0];
+        body.replaceChildren();
+        if (!Array.isArray(list))
+            return;
+        list.forEach(function (l) {
+            const tr = body.insertRow();
+            tr.dataset.layer = l.name;
+            tr.insertCell().textContent = l.caption;
+            tr.insertCell().textContent = l.features;
+            if (l.error) {
+                tr.classList.add("upl-error");
+                tr.cells[1].textContent += " - not drawn: " + l.error;
+                setStatus(l.caption + ": " + l.error);
+            }
+            const cell = tr.insertCell();
+            [["Zoom", "zoom"], ["Remove", "remove"]].forEach(function (b) {
+                const button = document.createElement("button");
+                button.type = "button";
+                button.textContent = b[0];
+                button.addEventListener("click", async function () {
+                    const r = await ask(_gis, b[1], { name: l.name });
+                    if (r.error)
+                        setStatus(r.error);
+                });
+                cell.appendChild(button);
+            });
+        });
+        el("tblLayers").hidden = list.length === 0;
+    }
+
+    // the attributes of a feature in a table (text, never markup of the data)
+    function popupOf(_result) {
+        const div = document.createElement("div");
+        div.className = "upl-popup";
+        const title = document.createElement("b");
+        title.textContent = _result.layer;
+        div.appendChild(title);
+        const table = document.createElement("table");
+        _result.fields.forEach(function (_field) {
+            const tr = table.insertRow();
+            tr.insertCell().textContent = _field[0];
+            tr.insertCell().textContent = _field[1];
+        });
+        div.appendChild(table);
+        return div;
+    }
+
+    // called by the viewer tag (on-load) while the page loads: the controls under the map come later
+    function UPL_Load(_gis) {
+        if (document.readyState === "loading") {
+            document.addEventListener("DOMContentLoaded", function () { UPL_Load(_gis); });
+            return;
+        }
+        el("frmUpload").addEventListener("submit", function (e) {
+            e.preventDefault();
+            const file = el("fileInput").files[0];
+            if (!file)
+                setStatus("Choose a file.");
+            upload(_gis, file);
+        });
+        el("btnSample").addEventListener("click", function () { upload(_gis, sampleFile()); });
+        el("btnFullExtent").addEventListener("click", function () { _gis.SendGisCommand("FullExtent"); });
+
+        // a file dropped on the map
+        const drop = el("dropZone");
+        drop.addEventListener("dragover", function (e) {
+            if (e.dataTransfer && Array.from(e.dataTransfer.types).includes("Files")) {
+                e.preventDefault();
+                drop.classList.add("upl-drop");
+            }
+        });
+        drop.addEventListener("dragleave", function () { drop.classList.remove("upl-drop"); });
+        drop.addEventListener("drop", function (e) {
+            drop.classList.remove("upl-drop");
+            if (!e.dataTransfer || e.dataTransfer.files.length === 0)
+                return;
+            e.preventDefault();
+            upload(_gis, e.dataTransfer.files[0]);
+        });
+
+        _gis.AddEventListener("endrequest", function (e) {
+            if (e.Status === "done")
+                showLayers(_gis);
+        });
+
+        // a click: the feature there (6 pixels around the point) is selected on the server; its attributes in a popup
+        _gis.AddEventListener("click", async function (e) {
+            e.PreventDefault();
+            const ext = _gis.VisibleExtent();
+            const perPixel = (ext.XMax - ext.XMin) / _gis.GisMainDiv().clientWidth;
+            _gis.ClosePopups();
+            const point = e.Map;
+            const r = await ask(_gis, "identify", { x: point.X, y: point.Y, tolerance: 6 * perPixel });
+            if (r.error) {
+                setStatus(r.error);
+                return;
+            }
+            if (!r.found) {
+                setStatus("No feature here.");
+                return;
+            }
+            setStatus(r.layer + ", feature " + r.uid);
+            _gis.ShowPopup(point, popupOf(r));
+        });
+    }
+</script>
+
+<h1>Uploads</h1>
+<h2 class="comment"><a href="../Samples-API-Special">Special API samples</a></h2>
+<p class="comment">
+    Add vector files of your own to the map: GeoJSON, KML, KMZ, GPX, GML, or a shapefile in a zip (its .shp, .shx
+    and .dbf files, and its .prj file for its coordinate system), 10 MB at most. Choose a file, drop it on the map,
+    or try a small file made by the page. The server reads the file into a layer in memory and deletes it: the
+    layers are kept with your map only. Click a feature to see its attributes.
+</p>
+
+<form id="frmUpload" method="post" class="upl-tools">
+    <input id="fileInput" type="file" name="file" accept=".geojson,.json,.kml,.kmz,.gpx,.gml,.zip" />
+    <button id="btnUpload" type="submit">Upload</button>
+    <button id="btnSample" type="button">Try a sample file</button>
+</form>
+
+<div id="dropZone" class="upl">
+    <gis-viewer-web id="GIS" mode="Auto" width="720px" height="480px" image-format="Png" hidpi="true"
+                    border-style="solid" border-color="#999999" border-width="1px"
+                    handler="uploads" release-on-leave="true" on-load="UPL_Load(GIS)">
+    </gis-viewer-web>
+    <gis-legend-web id="GIS_Legend" for="GIS" html="true" width="220px" height="480px"
+                    border-style="solid" border-color="#999999" border-width="1px">
+    </gis-legend-web>
+</div>
+<div class="upl-tools">
+    <button id="btnFullExtent" type="button">Whole world</button>
+    <span id="Status"></span>
+</div>
+<table id="tblLayers" class="upl-layers" hidden>
+    <thead><tr><th>File</th><th>Features</th><th></th></tr></thead>
+    <tbody></tbody>
+</table>
+
+<div class="desc">
+    <hr />
+    <p>This sample shows:</p>
+    <ul>
+        <li>
+            a file uploaded to a page handler (Index.cshtml.cs, OnPostUploadAsync, IFormFile): a form post with the
+            antiforgery token of the form, sent by fetch with FormData
+        </li>
+        <li>
+            TGIS_Utils.GisCreateLayer: the layer that reads a file, chosen by its extension; ImportLayer copies its
+            features and fields into a TGIS_LayerVector in memory, so the file is deleted at once and the server
+            keeps no files of its users. The page model changes the viewer of the page inside UseViewerAsync: one
+            request at a time works with a viewer.
+        </li>
+        <li>
+            DK server code called from the page with GIS.Invoke (App_Code/UploadsSampleHandler.cs): the page zooms
+            to a layer, removes it, asks for the layers, and asks what a click hit (Viewer.Locate)
+        </li>
+        <li>
+            the limits of an upload of a public server: 10 MB a file (RequestSizeLimit), the formats of a list,
+            names of files chosen by the server in a folder of the request, 100 000 features at most. The files of
+            a zip are written under the names of the server: a name in a zip such as
+            <code>../../app/web.config</code> cannot write out of the folder ("zip slip"); a zip may hold 50 files
+            and 50 MB unzipped at most (a "zip bomb" unzips to gigabytes).
+        </li>
+        <li>
+            KML links are not followed: a KML file may link other files (NetworkLink) and pictures (the href of
+            icons and overlays), and the DK reads them, from the disk of the server and over HTTP. The page model
+            removes them before the DK reads the file, so a file of a user cannot make the server read its own files
+            or call the addresses of its network (server-side request forgery). The file is read without a DTD.
+        </li>
+    </ul>
+    <hr />
+</div>
+
+<style>
+    .upl { display: flex; gap: 8px; align-items: flex-start; width: fit-content; outline: 3px dashed transparent; }
+    .upl.upl-drop { outline-color: #3182bd; }
+    .upl-tools { display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; margin: 0.5rem 0; }
+    .upl-layers { margin-top: 0.5rem; border-collapse: collapse; }
+    .upl-layers th, .upl-layers td { padding: 2px 10px 2px 0; text-align: left; }
+    .upl-layers .upl-error td { color: #b00020; }
+    .upl-layers button { margin-right: 4px; }
+    .upl-popup table { font-size: 12px; border-collapse: collapse; }
+    .upl-popup td { padding: 0 6px 0 0; vertical-align: top; }
+</style>

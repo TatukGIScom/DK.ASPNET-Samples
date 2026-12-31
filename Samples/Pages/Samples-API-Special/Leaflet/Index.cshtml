@@ -1,0 +1,91 @@
+﻿@page
+@using TatukGIS.NDK.ASPNET.Controllers
+@model Samples.Pages.Samples_API_Special.Leaflet.IndexModel
+@{
+    ViewData["Title"] = "Home page";
+}
+
+
+<script type="text/javascript">
+    function GIS_FullExtent_Click() {
+        GIS.SendGisCommand("FullExtent");
+    }
+    function GIS_ZoomIn_Click() {
+        GIS.SendGisCommand("ZoomIn");
+    }
+    function GIS_ZoomOut_Click() {
+        GIS.SendGisCommand("ZoomOut");
+    }
+
+</script>
+
+<h1>Leaflet basemap</h1>
+<h2 class="comment"><a href="../Samples-API-Special">Special API samples</a></h2>
+<br />
+
+<table cellspacing="0" cellpadding="0" border="0">
+    <tbody>
+        <tr>
+            <td>
+                <div id="UpdatePanel1" class="form-group mb-2 mr-sm-2">
+                    <img id="GIS_FullExtent" onclick="GIS_FullExtent_Click()" src="~/Images/fullextent.gif" />
+                    <img id="GIS_ZoomIn" onclick="GIS_ZoomIn_Click()" src="~/Images/zoomin.gif" />
+                    <img id="GIS_ZoomOut" onclick="GIS_ZoomOut_Click()" src="~/Images/zoomout.gif" />
+                </div>
+            </td>
+        </tr>
+        <tr>
+            <td>
+                <gis-viewer-web id="@Model.GIS.Id" rendering-mode="Leaflet" width="640px" height="480px" image-format="Png" border-style="solid" border-color="#999999" border-width="1px" back-color="Transparent">
+                </gis-viewer-web>
+            </td>
+        </tr>
+    </tbody>
+</table>
+
+
+<div class="desc">
+    <hr />
+    <p>
+        This sample demonstrates how to embed a leaflet basemap under the DK.ASPNET map.
+    </p>
+    <p>
+        The viewer leads (mode Auto): a drag moves the map, Shift and a drag zooms to a rectangle, the wheel zooms,
+        and the Leaflet map below follows at once. For Leaflet navigation with the DK map as a Leaflet layer see the
+        sample <a href="LeafletHybrid">Leaflet hybrid</a>.
+    </p>
+    <p>
+        Steps to enable leaflet and configure styling :
+        <br />
+        <ul>
+            <li>Page options :</li>
+            <ul>
+                <li>In OnGet request set <br />ViewData["LeafletCSS"] = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.css";</li>
+                <li> In _Layout.cshtml set <br />link rel="stylesheet" href="@ViewData["LeafletCSS"]" </li>
+            </ul>
+            <li>Viewer web control options :</li>
+            <ul>
+                <li>rendering-mode = Leaflet</li>
+                <li>image-format = Png</li>
+                <li>BackColor = Transparent</li>
+            </ul>
+            <li>Viewer server side options :</li>
+            <ul>
+                <li>RestrictedDrag = false</li>
+                <li>Color = Transparent</li>
+                <li>CS = 3785</li>
+            </ul>
+            <br />
+        </ul>
+        Leaflet map control can be retrieved using JavaScript getLeafletMap() function.
+    </p>
+
+    <hr />
+
+</div>
+    </p>
+<script>
+    var lmap = getLeafletMap('GIS');
+    var marker = L.marker([54.6, 18.82]).addTo(lmap);
+    marker.bindPopup("Hello <b>Poland!</b>").openPopup();
+</script>

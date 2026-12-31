@@ -1,0 +1,99 @@
+﻿@page
+@using TatukGIS.NDK.ASPNET.Controllers
+@model Samples.Pages.Samples_API_General.JoinAndChart.IndexModel
+@{
+    ViewData["Title"] = "Home page";
+}
+
+<script type="text/javascript">
+    function GIS_FullExtent_Click() {
+        GIS.SendGisCommand("FullExtent");
+    }
+    function GIS_ZoomIn_Click() {
+        GIS.SendGisCommand("ZoomIn");
+    }
+    function GIS_ZoomOut_Click() {
+        GIS.SendGisCommand("ZoomOut");
+    }
+
+    function submitChanges() {
+        var _size = $("#ddl_Size option:selected").text();
+        var _value = $("#ddl_Value option:selected").text();
+        var _style = $("#ddl_Style option:selected").text();
+        GIS.SendToHandler("?handler=UpdateChart", { gis_id: GIS.Id, size: _size, value: _value, style: _style });
+    }
+</script>
+
+<h1>Join and Chart</h1>
+<h2 class="comment"><a href="../Samples-API-General">General API samples</a></h2>
+<br />
+
+<table style="width: 237px; height: 204px" cellspacing="0" cellpadding="0" border="0">
+    <tbody>
+        <tr>
+            <td>
+                <div id="UpdatePanel1" class="form-group mb-2 mr-sm-2">
+                    <img id="GIS_FullExtent" onclick="GIS_FullExtent_Click()" src="~/Images/fullextent.gif" />
+                    <img id="GIS_ZoomIn" onclick="GIS_ZoomIn_Click()" src="~/Images/zoomin.gif" />
+                    <img id="GIS_ZoomOut" onclick="GIS_ZoomOut_Click()" src="~/Images/zoomout.gif" />
+                </div>
+            </td>
+        </tr>
+        <tr>
+            <td>
+                <gis-viewer-web id="@Model.GIS.Id" height="320px" width="480px" image-format="Png" border-style="solid" border-color="#999999" border-width="1px">
+                </gis-viewer-web>
+            </td>
+        </tr>
+    </tbody>
+</table>
+
+<br />
+<div id="UpdatePanel2" class="form-inline">
+
+    <select class="form-control mb-2 mr-sm-2" name="ddl_Size" onchange="submitChanges()" id="ddl_Size">
+        <option selected="selected" value="1">pop2000</option>
+        <option value="2">male2000</option>
+        <option value="3">female2000</option>
+        <option value="4">under18</option>
+        <option value="5">asia</option>
+        <option value="6">black</option>
+        <option value="7">white</option>
+        <option value="8">hisp_lat</option>
+    </select>
+    <select class="form-control mb-2 mr-sm-2" name="ddl_Value" onchange="submitChanges()" id="ddl_Value">
+        <option selected="selected" value="1">black:white</option>
+        <option value="2">pop2000:square_mil</option>
+        <option value="3">male2000:female2000</option>
+    </select>
+    <select class="form-control mb-2 mr-sm-2" name="ddl_Style" onchange="submitChanges()" id="ddl_Style">
+        <option selected="selected" value="1">Pie</option>
+        <option value="2">Bar</option>
+    </select>
+
+</div>
+
+
+<div class="desc">
+    <hr />
+    <p>
+        This sample demonstrates how to join the map to a database in order
+        to present values from the database as pie/bar charts on the map.
+        This join operation is to a SQLite, but the sample is also applicable to
+        joining to other SQL server database products. This sample is a replica of
+        the DK.NET JoinAndChart sample.
+    </p>
+    <p>
+        The first drop down menu selects the database column (2000 census data:
+        population, male, female, under 18, Asian, Black, White, Hispanic or Latino)
+        that sets the size of each chart. The second drop down menu selects the two
+        columns that each chart shows (Black and White population, population and
+        area in square miles, male and female population). The third drop down
+        menu selects pie or bar charts.
+    </p>
+    <p>
+        The server accepts only the column names offered in the menus: the names
+        are part of the SQL query, so any other value is refused.
+    </p>
+    <hr />
+</div>

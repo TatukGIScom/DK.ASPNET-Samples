@@ -1,0 +1,269 @@
+﻿@page
+@model Samples.Pages.Samples_API_Special.EditPoints.IndexModel
+@{
+    ViewData["Title"] = "Home page";
+}
+
+<script type="text/javascript">
+    let started = false; // the first shape is made when the first map is shown
+
+    function GIS_FullExtent_Click() {
+        GIS.SendGisCommand("FullExtent");
+    }
+    function GIS_ZoomIn_Click() {
+        GIS.SendGisCommand("ZoomIn");
+    }
+    function GIS_ZoomOut_Click() {
+        GIS.SendGisCommand("ZoomOut");
+    }
+
+    // Edit: clicks add or move points of the shape; Drag: the map moves
+    function setMode(_mode) {
+        GIS.Mode = (_mode === "edit") ? TGIS_ViewerMode.Edit : TGIS_ViewerMode.Drag;
+        document.getElementById("mode_" + _mode).checked = true;
+    }
+
+    // a new shape: with points, or empty to be drawn with clicks
+    function newShape(_type, _points) {
+        GIS.Editor.EndEdit();
+        GIS.Editor.CreateEmptyShape(_type);
+        if (_points)
+            GIS.Editor.SetPoints(_points);
+        setMode("edit");
+        showPoints(true);
+    }
+
+    // a rectangle in the middle of the view, a third of its size
+    function middleRectangle() {
+        const e = GIS.VisibleExtent();
+        const w = (e.XMax - e.XMin) / 6;
+        const h = (e.YMax - e.YMin) / 6;
+        const x = (e.XMin + e.XMax) / 2;
+        const y = (e.YMin + e.YMax) / 2;
+        return [GisPoint(x - w, y - h), GisPoint(x - w, y + h), GisPoint(x + w, y + h), GisPoint(x + w, y - h)];
+    }
+
+    function isPolygon() {
+        const shp = GIS.Editor.CurrentShape;
+        return !!shp && (shp.ShapeType === TGIS_ShapeType.Polygon);
+    }
+
+    function note(_text) {
+        document.getElementById("note").textContent = _text;
+    }
+
+    // the table of the points, in meters (UTM zone 18N); the current point is marked, the point grabbed by the mouse
+    // is bold. A table the user types in is not built again until the value is set (_force).
+    function showPoints(_force) {
+        const body = document.getElementById("points");
+        if (!_force && body.contains(document.activeElement) && (document.activeElement.type === "number"))
+            return;
+        const pts = GIS.Editor.InEdit ? GIS.Editor.GetPoints() : [];
+        const current = GIS.Editor.CurrentPoint;
+        const grabbed = GIS.Editor.ActivePointIndex;
+        const rows = document.createDocumentFragment();
+        pts.forEach(function (p, i) {
+            const tr = document.createElement("tr");
+            if (i === current)
+                tr.style.background = "#fff3c4";
+            if (i === grabbed)
+                tr.style.fontWeight = "bold";
+            const pick = document.createElement("td");
+            const radio = document.createElement("input");
+            radio.type = "radio";
+            radio.name = "current";
+            radio.checked = (i === current);
+            radio.title = "current point";
+            radio.addEventListener("change", function () {
+                GIS.Editor.CurrentPoint = i;
+                showPoints(true);
+            });
+            pick.appendChild(radio);
+            pick.appendChild(document.createTextNode(" " + (i + 1)));
+            tr.appendChild(pick);
+            for (const axis of ["X", "Y"]) {
+                const td = document.createElement("td");
+                const input = document.createElement("input");
+                input.type = "number";
+                input.step = "0.01";
+                input.style.width = "10em";
+                input.value = p[axis].toFixed(2);
+                input.dataset.index = i;
+                input.dataset.axis = axis;
+                input.addEventListener("change", setFromTable);
+                td.appendChild(input);
+                tr.appendChild(td);
+            }
+            rows.appendChild(tr);
+        });
+        body.replaceChildren(rows);
+        document.getElementById("count").textContent = pts.length + (pts.length === 1 ? " point" : " points");
+    }
+
+    // a value typed into the table moves its point (with the rectangle constraint the corners next to it follow)
+    function setFromTable(_ev) {
+        const input = _ev.target;
+        const index = parseInt(input.dataset.index, 10);
+        const axis = input.dataset.axis;
+        const value = parseFloat(input.value);
+        const p = GIS.Editor.GetPoints()[index];
+        if (!p || !isFinite(value))
+            return;
+        p[axis] = value;
+        GIS.Editor.SetPoint(index, p);
+        showPoints(true);
+        // the focus stays in the cell that was changed
+        const cell = document.querySelector('#points input[data-index="' + index + '"][data-axis="' + axis + '"]');
+        if (cell)
+            cell.focus();
+    }
+
+    // a point after the current point: between it and the next point, or after the end of a line
+    function insertPoint() {
+        const pts = GIS.Editor.GetPoints();
+        const i = GIS.Editor.CurrentPoint;
+        if (pts.length === 0)
+            return;
+        let p;
+        if ((i + 1 < pts.length) || (isPolygon() && (pts.length > 2))) {
+            const a = pts[i];
+            const b = pts[(i + 1) % pts.length];
+            p = GisPoint((a.X + b.X) / 2, (a.Y + b.Y) / 2);
+        } else if (pts.length > 1) {
+            const a = pts[i - 1];
+            const b = pts[i];
+            p = GisPoint(b.X + (b.X - a.X) / 2, b.Y + (b.Y - a.Y) / 2);
+        } else {
+            p = GisPoint(pts[0].X + 10, pts[0].Y + 10);
+        }
+        note(GIS.Editor.InsertPoint(i + 1, p) ? "" : "A rectangle keeps its four corners.");
+        showPoints(true);
+    }
+
+    function deletePoint() {
+        note(GIS.Editor.DeletePoint(GIS.Editor.CurrentPoint) ? "" : "The last point and the corners of a rectangle stay.");
+        showPoints(true);
+    }
+
+    function setRectangle(_on) {
+        GIS.Editor.SetConstraint(_on ? "rectangle" : "none");
+        showPoints(true);
+    }
+
+    // a click adds a point after the current point, or into the segment nearest to the mouse
+    function setNearest(_on) {
+        GIS.EditorMode = _on ? TGIS_EditorMode.Nearest : TGIS_EditorMode.AfterActivePoint;
+    }
+
+    // the points as text, a point a line: "x y"
+    function copyPoints() {
+        document.getElementById("text").value = GIS.Editor.GetPoints().map(function (p) {
+            return p.X.toFixed(2) + " " + p.Y.toFixed(2);
+        }).join("\n");
+    }
+    function pastePoints() {
+        const pts = [];
+        for (const line of document.getElementById("text").value.split(/\r?\n/)) {
+            const v = line.trim().split(/[\s,;]+/).map(parseFloat);
+            if ((v.length >= 2) && isFinite(v[0]) && isFinite(v[1]))
+                pts.push(GisPoint(v[0], v[1]));
+        }
+        if (pts.length === 0) {
+            note("No points in the text: write one point a line, x and y.");
+            return;
+        }
+        if (!GIS.Editor.InEdit)
+            newShape(TGIS_ShapeType.Polygon);
+        GIS.Editor.SetPoints(pts);
+        note("");
+        showPoints(true);
+    }
+
+    function GIS_Load(gis) {
+        gis.Editor.OnChange = function () {
+            showPoints(false);
+        };
+        // the measures while the shape is edited, and with the point the next click adds while the mouse moves
+        gis.OnMeasure = function (m, final) {
+            const parts = [(isPolygon() ? "perimeter " : "length ") + m.LengthText];
+            if (isPolygon())
+                parts.push("area " + m.AreaText);
+            if (!final && m.SegmentText)
+                parts.push("segment " + m.SegmentText);
+            document.getElementById("measures").textContent = parts.join(", ");
+        };
+        // the first shape: a rectangle in the middle of the first map shown
+        gis.AddEventListener("extentchange", function () {
+            if (started || !gis.VisibleExtent())
+                return;
+            started = true;
+            newShape(TGIS_ShapeType.Polygon, middleRectangle());
+        });
+    }
+</script>
+
+<h1>Editing with Coordinates</h1>
+<h2 class="comment"><a href="../Samples-API-Special">Special API samples</a></h2>
+<br />
+
+<div id="UpdatePanel1" class="form-group mb-2 mr-sm-2">
+    <img id="GIS_FullExtent" onclick="GIS_FullExtent_Click()" src="~/Images/fullextent.gif" />
+    <img id="GIS_ZoomIn" onclick="GIS_ZoomIn_Click()" src="~/Images/zoomin.gif" />
+    <img id="GIS_ZoomOut" onclick="GIS_ZoomOut_Click()" src="~/Images/zoomout.gif" />
+    &nbsp;
+    <input type="radio" name="mode" id="mode_edit" checked onchange="setMode('edit')" />
+    <label for="mode_edit">Edit</label>
+    <input type="radio" name="mode" id="mode_drag" onchange="setMode('drag')" />
+    <label for="mode_drag">Drag</label>
+    &nbsp;
+    <input type="button" id="newRectangle" value="Rectangle" onclick="newShape(TGIS_ShapeType.Polygon, middleRectangle())" />
+    <input type="button" id="newPolygon" value="New polygon" onclick="newShape(TGIS_ShapeType.Polygon)" />
+    <input type="button" id="newLine" value="New line" onclick="newShape(TGIS_ShapeType.Arc)" />
+    <input type="checkbox" id="rectangle" onchange="setRectangle(this.checked)" />
+    <label for="rectangle">Keep a rectangle</label>
+    <input type="checkbox" id="nearest" onchange="setNearest(this.checked)" />
+    <label for="nearest">Add into the nearest segment</label>
+</div>
+
+<gis-viewer-web id="@Model.GIS.Id" mode="Edit" width="640px" height="420px" border-style="solid" border-color="#999999" border-width="1px" on-load="GIS_Load(@Model.GIS.Name)">
+</gis-viewer-web>
+
+<div class="desc">
+    <span id="measures" style="color:#777"></span>
+    <div style="margin-top:6px">
+        <span id="count" style="color:#777"></span>
+        <input type="button" id="insert" value="Insert after the current point" onclick="insertPoint()" />
+        <input type="button" id="delete" value="Delete the current point" onclick="deletePoint()" />
+        <span id="note" style="color:#b33"></span>
+    </div>
+    <table style="margin-top:6px; border-collapse:separate; border-spacing:10px 2px">
+        <thead><tr><th>Point</th><th>X (m)</th><th>Y (m)</th></tr></thead>
+        <tbody id="points"></tbody>
+    </table>
+    <div style="margin-top:6px">
+        <textarea id="text" rows="5" cols="40" placeholder="one point a line: x y"></textarea><br />
+        <input type="button" id="copy" value="Copy the points" onclick="copyPoints()" />
+        <input type="button" id="paste" value="Set these points" onclick="pastePoints()" />
+    </div>
+</div>
+
+<div class="desc">
+    <hr />
+    <p>
+        The shape is edited in the browser over an aerial photo in UTM zone 18N, so its coordinates are meters.
+        Type a coordinate into the table to move a point; drag a point on the map and the table follows. In the
+        Edit mode a click on the map adds a point after the current point; with "Add into the nearest segment" it
+        adds the point into the segment nearest to the mouse. Dashed lines from the mouse show where the point
+        goes: they stay on their segment while the mouse is about as near to another one.
+    </p>
+    <p>
+        Choose the current point in the table, then insert a point after it or delete it. With "Keep a rectangle"
+        the shape stays a rectangle: two clicks make one, and a corner moved on the map or in the table moves the
+        corners next to it.
+    </p>
+    <p>
+        "Copy the points" writes the points as text; "Set these points" makes them the points of the shape. The
+        length and the area are in meters; while the mouse moves they count the point the next click adds.
+    </p>
+    <hr />
+</div>

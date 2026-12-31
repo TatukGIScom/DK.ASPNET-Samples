@@ -1,0 +1,55 @@
+﻿@page
+@{
+    ViewData["Title"] = "Legend as a tree";
+}
+
+<h1>Legend as a tree of HTML elements</h1>
+<h2 class="comment"><a href="../Samples-Basic">Simple Samples</a></h2>
+<p class="comment">
+    The legend is a tree control of the page (attribute html="true" of gis-legend-web), as in a desktop application:
+    a check box turns a layer or a section on or off, an arrow expands or collapses a layer, the arrow keys move in
+    the tree and the space bar checks. The browser scrolls the tree. As the image legend, the tree shows the sections
+    seen at the scale of the map: zoom in to see the roads and the cities.
+</p>
+
+<div class="form-group mb-2 mr-sm-2">
+    <img id="GIS_FullExtent" gis-command="FullExtent" gis-for="GIS" src="~/Images/fullextent.gif" alt="Full extent" />
+    <img id="GIS_ZoomIn" gis-command="ZoomIn" gis-for="GIS" src="~/Images/zoomin.gif" alt="Zoom in" />
+    <img id="GIS_ZoomOut" gis-command="ZoomOut" gis-for="GIS" src="~/Images/zoomout.gif" alt="Zoom out" />
+    <button id="btnScale" type="button" gis-command="ScaleAsText" gis-for="GIS" gis-args="1:150000">1:150 000</button>
+</div>
+
+<div style="display:flex; gap:8px; align-items:flex-start; flex-wrap:wrap">
+    <gis-viewer-web id="GIS" width="560px" height="400px" image-format="Png" border-style="solid" border-color="#999999" border-width="1px"
+                    project="~/App_Data/Poland/DCW/poland.ttkproject" release-on-leave="true">
+    </gis-viewer-web>
+    <gis-legend-web id="GIS_Legend" for="GIS" html="true" width="240px" height="400px"
+                    border-style="solid" border-color="#999999" border-width="1px">
+    </gis-legend-web>
+</div>
+
+<h3 style="margin-top:16px">Thematic map: renderer zones and charts</h3>
+<div style="display:flex; gap:8px; align-items:flex-start; flex-wrap:wrap">
+    <gis-viewer-web id="GIS2" width="560px" height="360px" image-format="Png" border-style="solid" border-color="#999999" border-width="1px"
+                    project="~/App_Data/Wisconsin/ForestTypes.ttkgp" release-on-leave="true">
+    </gis-viewer-web>
+    <gis-legend-web id="GIS2_Legend" for="GIS2" html="true" width="240px" height="360px"
+                    border-style="solid" border-color="#999999" border-width="1px">
+    </gis-legend-web>
+</div>
+
+<div class="desc">
+    <hr />
+    <p>This sample shows:</p>
+    <ul>
+        <li>
+            gis-legend-web with html="true": the legend of the DK (the same nodes, order and options as the image
+            legend) shown as HTML elements with the classes gis-legend-tree, gis-legend-node, gis-legend-row,
+            gis-legend-toggle, gis-legend-check, gis-legend-icon and gis-legend-text, which a page can style
+        </li>
+        <li>the symbols of the sections drawn by the server in one image</li>
+        <li>the tree made again when the map changes: a layer turned on or off, a zoom that shows other sections</li>
+        <li>the same in a custom element: &lt;tatukgis-legend for="map1" html&gt;, and in Blazor: &lt;TGIS_LegendBlazor Html="true" /&gt;</li>
+    </ul>
+    <hr />
+</div>

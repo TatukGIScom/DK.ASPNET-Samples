@@ -1,0 +1,25 @@
+﻿@page "/static-map"
+@* no render mode: static server rendering, no circuit *@
+
+<PageTitle>Static map - TatukGIS DK for Blazor</PageTitle>
+
+<h1>Static map</h1>
+<p class="about">
+    A page of static server rendering: no circuit. The components render custom elements, which the browser
+    mounts as the maps of a Razor page; the map works in the browser alone (drag, zoom, the legend). Its viewer
+    is released when the page is left, also with an enhanced navigation.
+</p>
+
+<div class="map-row">
+    <TGIS_ViewerBlazor Name="GIS" Height="480px" class="map" Mode="TGIS_ViewerMode.Drag" OnLoad="OpenProject" />
+    <div class="side">
+        <TGIS_LegendBlazor For="GIS" Width="220px" Height="300px" />
+        <TGIS_ScaleBlazor For="GIS" Width="200px" />
+        <TGIS_NorthArrowBlazor For="GIS" />
+    </div>
+</div>
+
+@code {
+    // runs once, on the server, when the browser mounts the viewer
+    private static void OpenProject(TGIS_ViewerWeb _viewer) => _viewer.Open(SampleData.Poland);
+}

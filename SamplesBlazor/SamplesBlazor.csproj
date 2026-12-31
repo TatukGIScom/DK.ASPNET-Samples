@@ -1,0 +1,51 @@
+﻿<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <!-- Blazor sample of TatukGIS Developer Kernel for ASP.NET Core: a Blazor Web App, Interactive Server.
+       Run: dotnet run (http://localhost:5290). The sample data is downloaded to App_Data at the
+       first start. Docker: see Dockerfile. -->
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <BlazorDisableThrowNavigationException>true</BlazorDisableThrowNavigationException>
+    <ServerGarbageCollection>false</ServerGarbageCollection>
+  </PropertyGroup>
+
+  <!-- the application downloads the sample data to App_Data at its first start (SampleData.cs); the data that is
+       in App_Data already goes with the published application -->
+  <ItemGroup>
+    <None Update="App_Data\**" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- the SkiaSharp that the TatukGIS.DK.ASPNETCore package brings to .NET 10 applications (SkiaSharp.HarfBuzz
+         4.159.0, with SkiaSharp 4.159.0 and HarfBuzzSharp 15.0.0.100): a lower version here fails the restore with
+         the package (NU1605) -->
+    <PackageReference Include="SkiaSharp" Version="4.159.0" />
+    <PackageReference Include="SkiaSharp.HarfBuzz" Version="4.159.0" />
+    <!-- Linux: the native libraries of SkiaSharp and HarfBuzz, in the same versions -->
+    <PackageReference Include="SkiaSharp.NativeAssets.Linux" Version="4.159.0" />
+    <PackageReference Include="HarfBuzzSharp.NativeAssets.Linux" Version="15.0.0.100" />
+  </ItemGroup>
+
+  <!-- LOCAL-DK-TEST: the DK library of this repository (its project) and the DK core (Debug build) in place of the
+       NuGet package. To test the local build: remove the comment marks around the ItemGroup below and comment out
+       the NUGET-DK-TEST ItemGroup; to go back, the other way round.
+  <ItemGroup>
+    <ProjectReference Include="..\NDK.ASPNET\NDK_ASPNET10.csproj" />
+    <Reference Include="TatukGIS_DK11_NET">
+      <HintPath>..\NDK\bin\Debug\TatukGIS_DK11_NET.dll</HintPath>
+    </Reference>
+  </ItemGroup>
+  -->
+
+  <!-- NUGET-DK-TEST: the TatukGIS.DK.ASPNETCore package, as the users build the samples. Version "*": the newest
+       stable package of the package sources (NuGet.Config), so a build after the nightly build takes its package; a
+       fixed version (e.g. 120.0.44209, the newest on nuget.org on 2026-12-17) tests one package. For a package that
+       is not on nuget.org, add its folder to the package sources (NuGet.Config). -->
+  <ItemGroup>
+    <PackageReference Include="TatukGIS.DK.ASPNETCore" Version="121.0.44824-Unstable2daily221" />
+  </ItemGroup>
+
+</Project>

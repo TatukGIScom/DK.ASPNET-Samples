@@ -1,0 +1,116 @@
+﻿@page
+@{
+    ViewData["Title"] = "Classification";
+}
+
+<h1>Classification</h1>
+<h2 class="comment"><a href="../Samples-API-General">General API samples</a></h2>
+<p class="comment">
+    The counties of California classified by a field on the server: choose the field, the method, the number of
+    classes and a color ramp. The viewer handler (App_Code/ClassificationSampleHandler.cs) makes the classifier with
+    TGIS_ClassificationFactory; the map and its legend show the classes, and the statistics of the field
+    (Layer.Statistics) come with the answer. The page has no code-behind, and each user classifies their own map.
+</p>
+
+<div class="classify-form mb-2">
+    <label>Field <select id="cbField"></select></label>
+    <label>Method <select id="cbMethod"></select></label>
+    <label>Classes <input id="edClasses" type="number" min="2" max="10" value="5" /></label>
+    <label>
+        Color ramp
+        <select id="cbRamp"><option value="">Start and end color</option></select>
+    </label>
+    <label><input id="chkReverse" type="checkbox" /> Reverse</label>
+    <button id="btnClassify" type="button" disabled>Classify</button>
+    <button id="btnReset" type="button" disabled>Reset</button>
+</div>
+
+<div class="classify-map">
+    <gis-viewer-web id="GIS" width="560px" height="400px" image-format="Png" border-style="solid" border-color="#999999" border-width="1px"
+                    project="~/App_Data/California/Counties.shp" mode="Drag" handler="classification" release-on-leave="true">
+    </gis-viewer-web>
+    <gis-legend-web id="GIS_Legend" for="GIS" width="240px" height="400px" image-format="Png" border-style="solid" border-color="#999999" border-width="1px">
+    </gis-legend-web>
+</div>
+
+<p id="Status" class="mt-2"></p>
+<table id="Stats" class="table table-sm classify-stats"></table>
+
+<style>
+    .classify-form { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; align-items: center; }
+    .classify-form select, .classify-form input[type=number] { margin-left: 0.3rem; }
+    .classify-form input[type=number] { width: 4.5rem; }
+    .classify-map { display: flex; flex-wrap: wrap; gap: 1rem; }
+    .classify-stats { width: auto; }
+</style>
+
+<script type="text/javascript">
+    (function () {
+        const $ = (id) => document.getElementById(id);
+        const status = (text) => { $("Status").textContent = text; };
+        const number = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 });
+
+        function fill(select, values, selected) {
+            for (const v of values) {
+                const o = document.createElement("option");
+                o.value = v;
+                o.textContent = v;
+                o.selected = (v === selected);
+                select.appendChild(o);
+            }
+        }
+
+        function showStatistics(stats) {
+            const table = $("Stats");
+            table.replaceChildren();
+            if (!stats)
+                return;
+            const names = { count: "Count", unique: "Unique values", min: "Minimum", max: "Maximum", mean: "Mean",
+                            median: "Median", deviation: "Standard deviation", sum: "Sum" };
+            for (const key of Object.keys(stats)) {
+                const row = table.insertRow();
+                row.insertCell().textContent = names[key] || key;
+                const cell = row.insertCell();
+                cell.textContent = number.format(stats[key]);
+                cell.dataset.stat = key;
+            }
+        }
+
+        // the fields of the layer, the methods and the color ramps: from the viewer handler
+        async function start() {
+            const info = await GIS.Invoke("fields");
+            if (!info) {
+                status("The map has no layer to classify.");
+                return;
+            }
+            fill($("cbField"), info.fields.map((f) => f.name), "POPULATION");
+            fill($("cbMethod"), info.methods, "NaturalBreaks");
+            fill($("cbRamp"), info.ramps, "");
+            $("btnClassify").disabled = false;
+            $("btnReset").disabled = false;
+            status("Layer " + info.layer + ": choose a field and classify.");
+        }
+
+        $("btnClassify").addEventListener("click", async function () {
+            const answer = await GIS.Invoke("classify", {
+                field: $("cbField").value, method: $("cbMethod").value, classes: Number($("edClasses").value),
+                ramp: $("cbRamp").value, reverse: $("chkReverse").checked
+            });
+            if (!answer || answer.error) {
+                status(answer ? answer.error : "Not classified.");
+                showStatistics(null);
+                return;
+            }
+            status(answer.field + " by " + answer.method + ": " + answer.classes + " classes.");
+            showStatistics(answer.statistics);
+        });
+
+        $("btnReset").addEventListener("click", async function () {
+            await GIS.Invoke("reset");
+            status("Not classified.");
+            showStatistics(null);
+        });
+
+        start().catch((e) => status("The fields were not read: " + e.message));
+    })();
+</script>

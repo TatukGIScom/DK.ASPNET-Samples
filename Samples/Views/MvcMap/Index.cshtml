@@ -1,0 +1,74 @@
+﻿@model MvcMapViewModel
+@{
+    ViewData["Title"] = "MVC";
+}
+
+<h1>A map in an MVC view</h1>
+<h2 class="comment"><a href="@Url.Content("~/")">All Samples</a></h2>
+<p class="comment">
+    The page is the view of a controller (Controllers/MvcMapController.cs), with the same tag helpers as the Razor
+    pages. Type the start of a city: the action Cities answers the names as JSON. Choose one: the action Locate,
+    called with GIS.SendToHandler, moves the map of the user inside UseViewerAsync and answers what the viewer sends
+    to the page.
+</p>
+
+<div class="mvc-form mb-2">
+    <img id="GIS_FullExtent" gis-command="FullExtent" gis-for="GIS" src="~/Images/fullextent.gif" alt="Full extent" />
+    <img id="GIS_ZoomIn" gis-command="ZoomIn" gis-for="GIS" src="~/Images/zoomin.gif" alt="Zoom in" />
+    <img id="GIS_ZoomOut" gis-command="ZoomOut" gis-for="GIS" src="~/Images/zoomout.gif" alt="Zoom out" />
+    <label>City <input id="edCity" list="lstCities" autocomplete="off" placeholder="Type a name" /></label>
+    <datalist id="lstCities"></datalist>
+    <button id="btnLocate" type="button">Show</button>
+    <span>Shown: <span id="City"></span></span>
+</div>
+
+<div class="mvc-map">
+    <gis-viewer-web id="GIS" width="560px" height="400px" image-format="Png" border-style="solid" border-color="#999999" border-width="1px"
+                    project="@Model.Project" mode="Drag" release-on-leave="true">
+    </gis-viewer-web>
+    <div>
+        <gis-legend-web id="GIS_Legend" for="GIS" width="200px" height="320px" image-format="Png"></gis-legend-web>
+        <br />
+        <gis-scale-web id="GIS_Scale" for="GIS" width="200px" height="40px" image-format="Png"></gis-scale-web>
+    </div>
+</div>
+
+<style>
+    .mvc-form { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; align-items: center; }
+    .mvc-form input { margin-left: 0.3rem; }
+    .mvc-map { display: flex; flex-wrap: wrap; gap: 1rem; }
+</style>
+
+<script type="text/javascript">
+    (function () {
+        const $ = (id) => document.getElementById(id);
+        const base = "@Url.Content("~/Samples-Hosting/Mvc/")";
+        let typed = "";
+
+        // the names of the cities for the text typed: the action Cities (JSON)
+        $("edCity").addEventListener("input", async function () {
+            const prefix = this.value.trim();
+            if (prefix === typed)
+                return;
+            typed = prefix;
+            const list = $("lstCities");
+            if (prefix.length < 2) {
+                list.replaceChildren();
+                return;
+            }
+            const q = new URLSearchParams({ id: GIS.Id, prefix: prefix });
+            const response = await fetch(base + "Cities?" + q.toString());
+            if (!response.ok || (typed !== prefix))
+                return;
+            const names = await response.json();
+            list.replaceChildren(...names.map((n) => { const o = document.createElement("option"); o.value = n; return o; }));
+        });
+
+        // the map moved to the city: the action Locate changes the viewer, the viewer answers the page
+        $("btnLocate").addEventListener("click", function () {
+            const name = $("edCity").value.trim();
+            if (name !== "")
+                GIS.SendToHandler("/Samples-Hosting/Mvc/Locate", { id: GIS.Id, name: name });
+        });
+    })();
+</script>

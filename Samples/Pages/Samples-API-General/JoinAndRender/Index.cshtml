@@ -1,0 +1,89 @@
+﻿@page
+@using TatukGIS.NDK.ASPNET.Controllers
+@model Samples.Pages.Samples_API_General.JoinAndRender.IndexModel
+@{
+    ViewData["Title"] = "Home page";
+}
+
+<script type="text/javascript">
+    function GIS_FullExtent_Click() {
+        GIS.SendGisCommand("FullExtent");
+    }
+    function GIS_ZoomIn_Click() {
+        GIS.SendGisCommand("ZoomIn");
+    }
+    function GIS_ZoomOut_Click() {
+        GIS.SendGisCommand("ZoomOut");
+    }
+
+    function submitChanges() {
+        var _size = $("#ddl_Size option:selected").text();
+        if (_size == "Choose...")
+            _size = "";
+        GIS.SendToHandler("?handler=UpdateRender", { gis_id: GIS.Id, size: _size });
+    }
+</script>
+
+<h1>Join and Render</h1>
+<h2 class="comment"><a href="../Samples-API-General">General API samples</a></h2>
+<br />
+
+<table cellspacing="0" cellpadding="0" border="0" style="vertical-align:top">
+    <tbody>
+        <tr>
+            <td>
+                <div id="UpdatePanel1" class="form-group mb-2 mr-sm-2">
+                    <img id="GIS_FullExtent" onclick="GIS_FullExtent_Click()" src="~/Images/fullextent.gif" />
+                    <img id="GIS_ZoomIn" onclick="GIS_ZoomIn_Click()" src="~/Images/zoomin.gif" />
+                    <img id="GIS_ZoomOut" onclick="GIS_ZoomOut_Click()" src="~/Images/zoomout.gif" />
+                </div>
+            </td>
+        </tr>
+        <tr>
+            <td>
+                <gis-viewer-web id="@Model.GIS.Id" height="320px" width="480px" image-format="Png" border-style="solid" border-color="#999999" border-width="1px">
+                </gis-viewer-web>
+                <gis-legend-web id="@Model.GIS_Legend.Id" height="320px" width="123px" image-format="Png" border-style="solid" border-color="#999999" border-width="1px">
+                </gis-legend-web>
+            </td>
+        </tr>
+    </tbody>
+</table>
+
+<br />
+<div id="UpdatePanel2">
+    <div class="form-inline">
+        <label for="ddl_Size">Choose render expression :</label>
+        <select class="form-control mb-2 ml-sm-2" name="ddl_Size" onchange="submitChanges()" id="ddl_Size">
+            <option selected>Choose...</option>
+            <option value="1">pop2000</option>
+            <option value="2">male2000</option>
+            <option value="3">female2000</option>
+            <option value="4">under18</option>
+            <option value="5">asia</option>
+            <option value="6">black</option>
+            <option value="7">white</option>
+            <option value="8">hisp_lat</option>
+        </select>
+    </div>
+</div>
+
+
+<div class="desc">
+    <hr />
+    <p>
+        This sample demonstrates how to join the map to a database in order to present
+        values from the database on the map as a colored-gradient value theme. This
+        join operation is to a SQLite, but the sample is also applicable to joining to
+        other SQL server database products. This sample is a replica of the DK.NET
+        JoinAndRender sample.
+    </p>
+    <p>
+        From the drop down menu, select a database column (2000 census data:
+        population, male, female, under 18, Asian, Black, White, Hispanic or Latino).
+        Each county is colored from cyan to dark blue by its value in the selected
+        column. "Choose..." removes the coloring. The server accepts only the column
+        names offered in the menu: the name is part of the SQL query.
+    </p>
+    <hr />
+</div>

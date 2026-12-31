@@ -1,0 +1,144 @@
+﻿@page
+@model Samples.Pages.Samples_API_Special.Interaction.IndexModel
+@{
+    ViewData["Title"] = "Home page";
+}
+
+<script type="text/javascript">
+    // the cities as a layer of the browser: drawn over the map, found under the mouse
+    let cities = null;
+    let readout = null;
+
+    function GIS_FullExtent_Click() {
+        GIS.SendGisCommand("FullExtent");
+    }
+    function GIS_ZoomIn_Click() {
+        GIS.SendGisCommand("ZoomIn");
+    }
+    function GIS_ZoomOut_Click() {
+        GIS.SendGisCommand("ZoomOut");
+    }
+
+    // the mode is set in the browser: it stays when the zoom buttons ask the server for a new map (KeepMode)
+    function setMode(_mode) {
+        GIS.Mode = TGIS_ViewerMode[_mode];
+    }
+
+    function setFormat(_format) {
+        readout.Format = _format;
+    }
+
+    // the city near a point on the viewer: 8 pixels at any scale
+    function cityAt(gis, pt) {
+        const found = gis.LocateAll(pt, 8).filter(function (r) { return r.Layer === cities; });
+        return found.length ? found[0].Shape : null;
+    }
+
+    // a popup with the name and the position of a city; its texts are set as text, not as HTML
+    function showCity(gis, shp) {
+        const ptg = shp.GetPoint(0, 0);
+        const box = document.createElement("div");
+        const name = document.createElement("b");
+        name.textContent = shp.GetField("name");
+        box.appendChild(name);
+        box.appendChild(document.createElement("br"));
+        const lonLat = gis.CS.ToWGS84(ptg);
+        box.appendChild(document.createTextNode(lonLat ?
+            TGIS_Utils.FormatLatitude(lonLat.Y, 0) + ", " + TGIS_Utils.FormatLongitude(lonLat.X, 0) :
+            ptg.X.toFixed(2) + ", " + ptg.Y.toFixed(2)));
+        gis.ClosePopups();
+        gis.ShowPopup(ptg, box);
+    }
+
+    function GIS_Load(gis) {
+        gis.EnableKeyboard();
+        readout = new TGIS_CoordinateReadout(gis, "coords", { Format: "dms", EmptyText: "Move the mouse over the map" });
+
+        gis.AddEventListener("mousemove", function (e) {
+            const shp = cities ? cityAt(gis, e.Screen) : null;
+            document.getElementById("hover").textContent = shp ? shp.GetField("name") : "";
+        });
+        // a click on a city shows its popup; the viewer does not select or zoom for it
+        gis.AddEventListener("click", function (e) {
+            const shp = cities ? cityAt(gis, e.Screen) : null;
+            if (!shp)
+                return;
+            e.PreventDefault();
+            showCity(gis, shp);
+        });
+
+        fetch("?handler=Cities&gis_id=" + encodeURIComponent(gis.Id))
+            .then(function (r) { return r.ok ? r.json() : []; })
+            .then(function (list) {
+                cities = new TGIS_LayerVector();
+                cities.Name = "cities";
+                cities.Params.Marker.Size = 5;
+                cities.Params.Marker.FillStyle = "#d33";
+                cities.Params.Marker.StrokeStyle = "#fff";
+                cities.Params.Marker.LineWidth = 1;
+                for (const c of list) {
+                    const shp = cities.CreateShape(TGIS_ShapeType.Point);
+                    shp.AddPart();
+                    shp.AddPoint(GisPoint(c.x, c.y));
+                    shp.SetField("name", c.name);
+                }
+                cities.RecalcExtent();
+                gis.Add(cities);
+                gis.Draw();
+                document.getElementById("count").textContent = list.length + " cities";
+            });
+    }
+</script>
+
+<h1>Popups, Coordinates and Keys</h1>
+<h2 class="comment"><a href="../Samples-API-Special">Special API samples</a></h2>
+<br />
+
+<div id="UpdatePanel1" class="form-group mb-2 mr-sm-2">
+    <img id="GIS_FullExtent" onclick="GIS_FullExtent_Click()" src="~/Images/fullextent.gif" />
+    <img id="GIS_ZoomIn" onclick="GIS_ZoomIn_Click()" src="~/Images/zoomin.gif" />
+    <img id="GIS_ZoomOut" onclick="GIS_ZoomOut_Click()" src="~/Images/zoomout.gif" />
+    &nbsp;
+    <input type="radio" id="modeAuto" name="mode" value="Auto" checked onchange="setMode(this.value)" />
+    <label for="modeAuto">Auto</label>
+    <input type="radio" id="modeDrag" name="mode" value="Drag" onchange="setMode(this.value)" />
+    <label for="modeDrag">Drag</label>
+    <input type="radio" id="modeZoom" name="mode" value="Zoom" onchange="setMode(this.value)" />
+    <label for="modeZoom">Zoom</label>
+    <input type="radio" id="modeSelect" name="mode" value="Select" onchange="setMode(this.value)" />
+    <label for="modeSelect">Select</label>
+</div>
+
+<gis-viewer-web id="@Model.GIS.Id" mode="Auto" width="640px" height="420px" image-format="Png" border-style="solid" border-color="#999999" border-width="1px" on-load="GIS_Load(@Model.GIS.Name)">
+</gis-viewer-web>
+
+<div class="desc">
+    <span id="coords"></span>
+    &nbsp;
+    <select id="format" onchange="setFormat(this.value)">
+        <option value="dms" selected>degrees, minutes, seconds</option>
+        <option value="degrees">degrees</option>
+        <option value="map">map units</option>
+    </select>
+    <br />
+    <b><span id="hover"></span></b> <span id="count" style="color:#777"></span>
+</div>
+
+<div class="desc">
+    <hr />
+    <p>
+        The cities of the map are a layer of the browser, drawn over the map. Move the mouse over a city to see
+        its name; click it to see a popup with its position. The popup stays at the city when the map is moved or
+        zoomed. A city is found within 8 pixels at any scale.
+    </p>
+    <p>
+        Click the map, then use the arrow keys to move it (with Shift by three quarters of the view) and the + and
+        - keys to zoom. The map is shown at once and drawn when the keys stop.
+    </p>
+    <p>
+        The mode chosen above (auto, drag, zoom, select) is set in the browser. It stays when the zoom buttons ask the
+        server for a new map. In the Auto mode a click is a click (the popup of a city) and a drag moves the map: the
+        cursor is the arrow until the map is dragged. The Drag mode shows the hand.
+    </p>
+    <hr />
+</div>

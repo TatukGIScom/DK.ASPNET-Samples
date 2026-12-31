@@ -1,0 +1,103 @@
+﻿@page
+@model Samples.Pages.Samples_API_Special.Wms.IndexModel
+@{
+    ViewData["Title"] = "WMS server";
+
+    // addresses of the WMS service of the library (Startup: MapGisWms) and of the Wms page, with the port
+    var request = HttpContext.Request;
+    string root = request.Scheme + "://" + request.Host + request.PathBase;
+    string service = root + "/tatukgis/wms/poland";
+    string pageUrl = root + "/Samples-API-Special/Wms/Wms";
+    string capabilities130 = service + "?SERVICE=WMS&REQUEST=GetCapabilities";
+    string capabilities111 = service + "?SERVICE=WMS&VERSION=1.1.1&REQUEST=GetCapabilities";
+    string capabilitiesPage = pageUrl + "?SERVICE=WMS&REQUEST=GetCapabilities";
+}
+
+<h1>Simple WMS Server</h1>
+<h2 class="comment"><a href="../../Samples-API-Special">Special API samples</a></h2>
+<br />
+
+<div class="desc">
+    <hr />
+    <p>
+        This sample publishes the Poland project as a WMS server (WMS 1.3.0 and 1.1.1: GetCapabilities, GetMap,
+        GetFeatureInfo) with the WMS service of TatukGIS Developer Kernel for ASP.NET Core: <code>AddGisWms</code> and
+        <code>MapGisWms</code> in Startup. Each layer of the project is a WMS layer; the layer <b>poland</b> is the
+        whole map. The coordinate systems are EPSG:4326, EPSG:3857, EPSG:2180 and CRS:84; other EPSG systems are
+        accepted too.
+    </p>
+    <p class="url">
+        Add the server to a WMS client (QGIS, ArcGIS, OpenLayers, Leaflet) with:<br />
+        <a id="wms-service" href="@capabilities130">@service</a><br />
+        Capabilities: <a href="@capabilities130">WMS 1.3.0</a>, <a href="@capabilities111">WMS 1.1.1</a><br />
+        The Wms page answers the same requests at its own address: <a href="@capabilitiesPage">@pageUrl</a>
+    </p>
+    <hr />
+</div>
+
+<p>
+    The map is an OpenLayers ImageWMS layer of the server over OpenStreetMap; click it for the features at the point
+    (GetFeatureInfo as GeoJSON).
+</p>
+<style>
+    /* the id of a feature above its fields (Bootstrap puts captions below tables) */
+    #info table.wms-feature { margin: 0.75em 0; }
+    #info table.wms-feature caption { caption-side: top; font-weight: bold; color: inherit; padding: 0.25em 0; }
+    #info table.wms-feature td { padding: 0 1em 0 0; }
+</style>
+<div id="map" style="height: 480px; border: 1px solid #ccc"></div>
+<div id="info" class="desc"></div>
+
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ol@10.11.0/ol.css"
+      integrity="sha384-Jpg1uvTciFJuHq+90Ly0/2SKRT9yS5OhbIN5FuFoFWji9fc44ok8xxO88CJi8Z5W" crossorigin="anonymous" />
+<script src="https://cdn.jsdelivr.net/npm/ol@10.11.0/dist/ol.js"
+        integrity="sha384-rwbCGPbgxLkcQaFvIra1Vz3KBT1yBeF2/1VgLs/gCCNCJ61GHJGimHpkufVKcqap" crossorigin="anonymous"></script>
+<script>
+    (function () {
+        var source = new ol.source.ImageWMS({
+            url: '@Url.Content("~/tatukgis/wms/poland")',
+            params: { LAYERS: 'poland', FORMAT: 'image/png', TRANSPARENT: true },
+            serverType: 'qgis', // sends DPI on HiDPI screens; the service reads DPI, MAP_RESOLUTION and FORMAT_OPTIONS
+            ratio: 1
+        });
+        var map = new ol.Map({
+            target: 'map',
+            layers: [new ol.layer.Tile({ source: new ol.source.OSM() }), new ol.layer.Image({ source: source, opacity: 0.85 })],
+            view: new ol.View({ center: ol.proj.fromLonLat([19.4, 52.0]), zoom: 6 })
+        });
+
+        var info = document.getElementById('info');
+        var pending = null;
+        map.on('singleclick', function (e) {
+            var url = source.getFeatureInfoUrl(e.coordinate, map.getView().getResolution(), 'EPSG:3857',
+                { INFO_FORMAT: 'application/json', QUERY_LAYERS: 'poland', FEATURE_COUNT: 5 });
+            if (pending)
+                pending.abort(); // a new click cancels the request of the last one
+            pending = new AbortController();
+            fetch(url, { signal: pending.signal })
+                .then(function (r) { return r.json(); })
+                .then(show)
+                .catch(function (err) { if (err.name !== 'AbortError') info.textContent = String(err); });
+        });
+
+        // a table of each feature: its id (layer.uid) and its fields
+        function show(collection) {
+            info.textContent = '';
+            if (!collection.features.length) {
+                info.textContent = 'No features were found.';
+                return;
+            }
+            collection.features.forEach(function (f) {
+                var table = document.createElement('table');
+                table.className = 'wms-feature';
+                table.createCaption().textContent = f.id;
+                Object.keys(f.properties).forEach(function (name) {
+                    var row = table.insertRow();
+                    row.insertCell().textContent = name;
+                    row.insertCell().textContent = f.properties[name];
+                });
+                info.appendChild(table);
+            });
+        }
+    })();
+</script>

@@ -1,0 +1,205 @@
+﻿@page
+@model Samples.Pages.Samples_API_Special.Navigation.IndexModel
+@{
+    ViewData["Title"] = "Home page";
+}
+
+<script type="text/javascript">
+    // the requests of the viewer by how they ended (TGIS_ViewerEvent.Status of endrequest)
+    const counts = { asked: 0, done: 0, abort: 0, stale: 0, error: 0 };
+    let logMoves = false;  // mouse moves are many: logged only when asked for
+    let dblZoom = true;    // a double click zooms in
+    let wheelZoom = true;  // the wheel zooms
+    let popup = null;      // the popup of the last right click
+
+    function GIS_FullExtent_Click() {
+        GIS.SendGisCommand("FullExtent");
+    }
+    function GIS_ZoomIn_Click() {
+        GIS.SendGisCommand("ZoomIn");
+    }
+    function GIS_ZoomOut_Click() {
+        GIS.SendGisCommand("ZoomOut");
+    }
+
+    // a line of the log, the newest first; written as text, never as HTML
+    function log(_type, _text) {
+        const list = document.getElementById("log");
+        const item = document.createElement("li");
+        const name = document.createElement("b");
+        name.textContent = _type;
+        item.appendChild(name);
+        item.appendChild(document.createTextNode(_text ? " " + _text : ""));
+        list.insertBefore(item, list.firstChild);
+        while (list.childNodes.length > 15)
+            list.removeChild(list.lastChild);
+    }
+    function clearLog() {
+        document.getElementById("log").replaceChildren();
+    }
+
+    // the point of a mouse event: on the viewer in pixels and on the map in degrees (the map is in NAD83)
+    function pointText(_e) {
+        if (!_e.Map)
+            return "";
+        return Math.round(_e.Screen.X) + ", " + Math.round(_e.Screen.Y) + " px = " +
+               _e.Map.X.toFixed(5) + ", " + _e.Map.Y.toFixed(5);
+    }
+    function extentText(_ext) {
+        return _ext.XMin.toFixed(4) + ", " + _ext.YMin.toFixed(4) + " - " + _ext.XMax.toFixed(4) + ", " + _ext.YMax.toFixed(4);
+    }
+
+    function showCounts() {
+        const running = counts.asked - counts.done - counts.abort - counts.stale - counts.error;
+        document.getElementById("busy").textContent = (running > 0) ? "the server draws" : "ready";
+        document.getElementById("requests").textContent =
+            counts.asked + " asked, " + counts.done + " shown, " + counts.abort + " replaced by a newer view, " +
+            counts.stale + " at a size before, " + counts.error + " failed";
+    }
+
+    // the server draws the streets slowly, or as fast as it can (a page handler)
+    function setSlow(_on) {
+        fetch("?handler=Slow&gis_id=" + encodeURIComponent(GIS.Id) + "&on=" + _on)
+            .then(function (r) {
+                if (r.ok)
+                    GIS.SendGisCommand("Draw");
+            });
+    }
+    function setKeys(_on) {
+        if (_on)
+            GIS.EnableKeyboard();
+        else
+            GIS.DisableKeyboard();
+    }
+
+    function GIS_Load(gis) {
+        gis.EnableKeyboard(); // arrows move the map, + and - zoom
+
+        gis.AddEventListener("mousemove", function (e) {
+            document.getElementById("mouse").textContent = pointText(e);
+            if (logMoves)
+                log(e.Type, pointText(e));
+        });
+        gis.AddEventListener("mouseenter", function (e) {
+            log(e.Type, pointText(e));
+        });
+        gis.AddEventListener("mouseleave", function (e) {
+            document.getElementById("mouse").textContent = "outside the map";
+            log(e.Type, "");
+        });
+        for (const type of ["mousedown", "mouseup", "click"])
+            gis.AddEventListener(type, function (e) {
+                log(e.Type, "button " + e.Button + ", " + pointText(e));
+            });
+        // PreventDefault() keeps the viewer from its own action
+        gis.AddEventListener("dblclick", function (e) {
+            log(e.Type, pointText(e) + (dblZoom ? "" : ", no zoom"));
+            if (!dblZoom)
+                e.PreventDefault();
+        });
+        gis.AddEventListener("wheel", function (e) {
+            log(e.Type, "delta " + Math.round(e.DeltaY) + (wheelZoom ? "" : ", no zoom"));
+            if (!wheelZoom)
+                e.PreventDefault();
+        });
+        gis.AddEventListener("keydown", function (e) {
+            log(e.Type, e.Key);
+        });
+        // a right click: the point in degrees, minutes and seconds in a popup that follows the map
+        gis.AddEventListener("contextmenu", function (e) {
+            log(e.Type, pointText(e));
+            const text = document.createElement("div");
+            text.textContent = TGIS_Utils.FormatLatitude(e.Map.Y) + ", " + TGIS_Utils.FormatLongitude(e.Map.X);
+            if (popup)
+                popup.Close();
+            popup = gis.ShowPopup(e.Map, text, { CloseButton: true });
+        });
+
+        // the view: during a gesture at once, from the image the browser has; Final when it is asked for
+        gis.AddEventListener("viewchange", function (e) {
+            document.getElementById("view").textContent = extentText(e.Extent) + (e.Final ? "" : " (moving)");
+            if (e.Final)
+                log(e.Type, "asked for " + extentText(e.Extent));
+        });
+        gis.AddEventListener("dragend", function (e) {
+            log(e.Type, "moved by " + Math.round(e.DX) + ", " + Math.round(e.DY) + " px");
+        });
+        // the extent of the map the server drew
+        gis.AddEventListener("extentchange", function (e) {
+            document.getElementById("scale").textContent = gis.GetScaleText();
+            log(e.Type, extentText(e.Extent) + ", " + gis.GetScaleText());
+        });
+
+        // the requests: a newer view replaces a view the server still draws (Status "abort")
+        gis.AddEventListener("beginrequest", function (e) {
+            counts.asked++;
+            showCounts();
+        });
+        gis.AddEventListener("endrequest", function (e) {
+            counts[e.Status] = (counts[e.Status] || 0) + 1;
+            showCounts();
+            log(e.Type, e.Status);
+        });
+
+        // the viewer is loaded before the elements below it
+        if (document.readyState === "loading")
+            document.addEventListener("DOMContentLoaded", showCounts);
+        else
+            showCounts();
+    }
+</script>
+
+<h1>Navigation and Events</h1>
+<h2 class="comment"><a href="../Samples-API-Special">Special API samples</a></h2>
+<br />
+
+<div id="UpdatePanel1" class="form-group mb-2 mr-sm-2">
+    <img id="GIS_FullExtent" onclick="GIS_FullExtent_Click()" src="~/Images/fullextent.gif" />
+    <img id="GIS_ZoomIn" onclick="GIS_ZoomIn_Click()" src="~/Images/zoomin.gif" />
+    <img id="GIS_ZoomOut" onclick="GIS_ZoomOut_Click()" src="~/Images/zoomout.gif" />
+    &nbsp;
+    <input type="checkbox" id="dblzoom" checked onchange="dblZoom = this.checked" />
+    <label for="dblzoom">Double click zooms</label>
+    <input type="checkbox" id="wheelzoom" checked onchange="wheelZoom = this.checked" />
+    <label for="wheelzoom">Wheel zooms</label>
+    <input type="checkbox" id="keys" checked onchange="setKeys(this.checked)" />
+    <label for="keys">Keys move the map</label>
+    <br />
+    <input type="checkbox" id="slow" onchange="setSlow(this.checked)" />
+    <label for="slow">Slow drawing on the server</label>
+    <input type="checkbox" id="moves" onchange="logMoves = this.checked" />
+    <label for="moves">Log mouse moves</label>
+    <input type="button" id="clear" value="Clear the log" onclick="clearLog()" />
+</div>
+
+<gis-viewer-web id="@Model.GIS.Id" mode="Drag" width="640px" height="420px" border-style="solid" border-color="#999999" border-width="1px" on-load="GIS_Load(@Model.GIS.Name)">
+</gis-viewer-web>
+
+<div class="desc">
+    Mouse: <span id="mouse" style="color:#777">outside the map</span><br />
+    View: <span id="view" style="color:#777"></span><br />
+    Scale: <span id="scale" style="color:#777"></span><br />
+    Requests: <span id="busy" style="font-weight:bold"></span> - <span id="requests" style="color:#777"></span>
+    <ul id="log" style="font-size:12px; max-height:260px; overflow-y:auto; margin-top:6px; padding-left:0; list-style:none"></ul>
+</div>
+
+<div class="desc">
+    <hr />
+    <p>
+        The map moves at once when it is dragged, zoomed with the wheel, a double click, two fingers or the keys:
+        the browser shows the image it has at the new view, and asks the server for the view when the gesture ends.
+        A newer view replaces the request of a view the server is still drawing; the server does not draw that
+        view, or stops drawing it. A drag goes on when the mouse leaves the map.
+    </p>
+    <p>
+        Turn on "Slow drawing on the server" (each drawing takes a second and a half) and drag the map several
+        times quickly: the requests replaced by a newer view are counted, and the map follows the mouse all the
+        time.
+    </p>
+    <p>
+        The log shows the events of the viewer, the newest first. A right click shows the point in a popup that
+        follows the map. With the checkboxes the page keeps the viewer from zooming by a double click or the
+        wheel, and from the keys (click the map first to give it the keys).
+    </p>
+    <hr />
+</div>

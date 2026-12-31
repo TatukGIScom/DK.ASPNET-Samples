@@ -1,0 +1,90 @@
+﻿@page
+@using TatukGIS.NDK.ASPNET.Controllers
+@model Samples.Pages.Samples_Basic.Transparency.IndexModel
+@{
+    ViewData["Title"] = "Home page";
+}
+
+<script type="text/javascript">
+    function GIS_FullExtent_Click() {
+        GIS.SendGisCommand("FullExtent");
+    }
+    function GIS_ZoomIn_Click() {
+        GIS.SendGisCommand("ZoomIn");
+    }
+    function GIS_ZoomOut_Click() {
+        GIS.SendGisCommand("ZoomOut");
+    }
+
+    function submitChanges(_name) {
+        GIS.SendToHandler("?handler=UpdateTransparency", { gis_id: GIS.Id, name: _name });
+    }
+</script>
+
+<h1>Presentation of Raster Image Transparency </h1>
+<h2 class="comment"><a href="../Samples-Basic">Simple Samples</a></h2>
+<br />
+
+<table style="width: 237px; height: 204px" cellspacing="0" cellpadding="0" border="0">
+    <tbody>
+        <tr>
+            <td>
+                <div id="UpdatePanel1" class="form-group mb-2 mr-sm-2">
+                    <img id="GIS_FullExtent" onclick="GIS_FullExtent_Click()" src="~/Images/fullextent.gif" />
+                    <img id="GIS_ZoomIn" onclick="GIS_ZoomIn_Click()" src="~/Images/zoomin.gif" />
+                    <img id="GIS_ZoomOut" onclick="GIS_ZoomOut_Click()" src="~/Images/zoomout.gif" />
+                </div>
+            </td>
+        </tr>
+        <tr>
+            <td>
+                <gis-viewer-web id="@Model.GIS.Id" height="320px" width="480px" image-format="Png" border-style="solid" border-color="#999999" border-width="1px">
+                </gis-viewer-web>
+            </td>
+        </tr>
+    </tbody>
+</table>
+
+    <p class="comment">
+        <div id="UpdatePanel2">
+            <table ID="Table1" style="background-color:#E9E9E9;width:480px;">
+                <tbody>
+                    <tr>
+                        <td>
+                            <span id="Label1" class="bold" style="font-weight:bold;">Choose the opacity of the photograph</span>
+                        </td>
+                        <td>
+                            <select id="DropDownListAnalysis" asp-for="@Model.SelectedTransparency" asp-items="@Model.TransparencyList" onchange="submitChanges(this.value)" style="width:200px;">
+                            </select>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+
+        </div>
+    </p>
+
+    <div class="desc">
+        <hr />
+        <p>
+            This sample is designed to show how different raster data sources can be
+            combined in the same project, using partial transparency levels. The
+            semi-transparent overlay of a DOQQ aerial photograph layer is presented
+            against the corresponding segment of a 1861 topographical map. (Select
+            the desired opacity: 0% hides the photograph, 100% covers the map.)
+            In this fashion, one can see changes that
+            have occurred in the subject area between the 1861 date of the historical
+            map and the date of the DOQQ photographs (late 1990's).
+        </p>
+        <p>
+            A transparency factor can be applied to both raster and vector layers. The layer
+            property <code>Transparency</code> holds the opacity in percent: 0 is fully transparent,
+            100 is fully opaque. The project has one photograph layer for each value (photo_0 to photo_100).
+        </p>
+        <p>
+            The <a href="http://www.tatukgis.com/Landing/EDT">TatukGIS Editor</a> was
+            used to reference the image data presented in this sample to the same
+            geographic coordinate system.
+        </p>
+        <hr />
+    </div>

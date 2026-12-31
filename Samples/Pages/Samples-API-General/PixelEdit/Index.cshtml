@@ -1,0 +1,85 @@
+﻿@page
+@using TatukGIS.NDK.ASPNET.Controllers
+@model Samples.Pages.Samples_API_General.PixelEdit.IndexModel
+@{
+    ViewData["Title"] = "Home page";
+}
+
+<script type="text/javascript">
+    function GIS_FullExtent_Click() {
+        GIS.SendGisCommand("FullExtent");
+    }
+    function GIS_ZoomIn_Click() {
+        GIS.SendGisCommand("ZoomIn");
+    }
+    function GIS_ZoomOut_Click() {
+        GIS.SendGisCommand("ZoomOut");
+    }
+
+    function showMemo() {
+        $("#Memo").show()
+    }
+
+    function btnProfileClick(val) {
+        GIS.SendToHandler("?handler=ProfileClick", { gis_id: GIS.Id }, showMemo);
+    }
+
+    function btnMinMaxClick(val) {
+        GIS.SendToHandler("?handler=MinMaxClick", { gis_id: GIS.Id }, showMemo);
+    }
+
+</script>
+
+<h1>Pixel edit</h1>
+<h2 class="comment"><a href="../Samples-API-General">General API samples</a></h2>
+<br />
+
+<table cellspacing="0" cellpadding="0" border="0">
+    <tbody>
+        <tr>
+            <td>
+                <div id="UpdatePanel1" class="form-group mb-2 mr-sm-2">
+                    <img id="GIS_FullExtent" onclick="GIS_FullExtent_Click()" src="~/Images/fullextent.gif" />
+                    <img id="GIS_ZoomIn" onclick="GIS_ZoomIn_Click()" src="~/Images/zoomin.gif" />
+                    <img id="GIS_ZoomOut" onclick="GIS_ZoomOut_Click()" src="~/Images/zoomout.gif" />
+                </div>
+            </td>
+        </tr>
+        <tr>
+            <td>
+                <gis-viewer-web id="@Model.GIS.Id" height="320px" width="480px" image-format="Png" border-style="solid" border-color="#999999" border-width="1px">
+                </gis-viewer-web>
+            </td>
+        </tr>
+    </tbody>
+</table>
+
+
+<div id="UpdatePanel2">
+
+
+    <table id="TableDesc" style="background-color:Transparent;border-color:background;width:300px;">
+        <tr>
+            <td><strong>Calculate :</strong></td>
+            <td><input type="submit" name="btnProfile" value="Profile" id="btnProfile" onclick="btnProfileClick()" class="btn btn-primary" /></td>
+            <td><input type="submit" name="btnMinMax" value="Min/Max" id="btnMinMax" onclick="btnMinMaxClick()" class="btn btn-danger" /></td>
+        </tr>
+    </table>
+    <br />
+    <textarea name="Memo" id="Memo" rows="2" spellcheck="false" style="display: none; width: 506px; height: 207px;"></textarea>
+</div>
+
+
+<div class="desc">
+    <p>
+        This sample shows how to use Loop enumerator on pixel layer.
+    </p>
+    <p>
+        Profile enumerator follows the line on a grid and returns pairs of distance and elevation.
+    </p>
+    <p>
+        Min/Max enumerator calculates min and max elevation of the grid and marks their positions with cross.
+    </p>
+
+    <hr />
+</div>

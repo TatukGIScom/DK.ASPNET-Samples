@@ -1,0 +1,38 @@
+﻿@page
+@using System.Security.Cryptography
+@{
+    ViewData["Title"] = "Map that fits its box";
+
+    // a strict policy for scripts: only the scripts of the site and those with the nonce of this response run
+    string nonce = Convert.ToBase64String(RandomNumberGenerator.GetBytes(16));
+    HttpContext.Response.Headers["Content-Security-Policy"] = "script-src 'self' 'nonce-" + nonce + "'; object-src 'none'; base-uri 'self'";
+}
+
+<h1>Map that fits its box</h1>
+<h2 class="comment"><a href="../Samples-Basic">Simple Samples</a></h2>
+<p class="comment">
+    The map fills its box and follows its size (auto-size): drag the corner of the box. On a small screen the box is
+    as wide as the screen (CSS max-width), and so is the map. The page comes without a map
+    image; the first image is drawn at the real size of the box, with the start extent at the nearest whole level
+    (defer-first-image, zoom-to-level). The page has a strict Content-Security-Policy for scripts: the scripts the
+    map tags write carry the nonce of the response (attribute nonce), and the legend has no inline handler.
+</p>
+
+<div id="MapBox" style="resize:both; overflow:hidden; width:640px; max-width:100%; height:400px; min-width:200px; min-height:150px; border:1px solid #999999;">
+    <gis-viewer-web id="GIS" width="100%" height="100%" image-format="Png"
+                    project="~/App_Data/Wisconsin/locateCounty.ttkgp" extent="-90.6,42.9,-88.6,44.3" epsg="4326"
+                    zoom-to-level="true" mode="Drag" auto-size="true" defer-first-image="true"
+                    release-on-leave="true" nonce="@nonce">
+    </gis-viewer-web>
+</div>
+<p>Map: <span id="MapSize"></span>, level <span id="MapLevel"></span>, scale <span id="MapScale"></span></p>
+<gis-legend-web id="GIS_Legend" for="GIS" width="200px" height="160px" image-format="Png" nonce="@nonce"></gis-legend-web>
+
+<script nonce="@nonce">
+    GIS.OnEndRequest = function (gis) {
+        const main = gis.GisMainDiv();
+        document.getElementById("MapSize").textContent = main.style.width + " x " + main.style.height;
+        document.getElementById("MapLevel").textContent = gis.GetLevel().toFixed(2);
+        document.getElementById("MapScale").textContent = gis.GetScaleText();
+    };
+</script>

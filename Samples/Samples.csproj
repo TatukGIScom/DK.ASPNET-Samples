@@ -1,0 +1,62 @@
+﻿<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <UserSecretsId>72a7b261-5b7a-4cd8-9276-88d857d26c52</UserSecretsId>
+    <DockerDefaultTargetOS>Linux</DockerDefaultTargetOS>
+    <DockerfileContext>.</DockerfileContext>
+    <GenerateRuntimeConfigurationFiles>true</GenerateRuntimeConfigurationFiles>
+  </PropertyGroup>
+
+  <PropertyGroup>
+    <ServerGarbageCollection>false</ServerGarbageCollection>
+  </PropertyGroup>
+
+  <!-- the application downloads the sample data to App_Data at its first start (SampleData.cs); the data that is
+       in App_Data already goes with the published application -->
+  <ItemGroup>
+    <None Update="App_Data\**" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+  
+  <ItemGroup>
+    <PackageReference Include="HarfBuzzSharp.NativeAssets.Linux" Version="8.3.1.5" />
+    <PackageReference Include="Microsoft.Management.Infrastructure" Version="3.0.0" />
+    <PackageReference Include="Microsoft.VisualStudio.Azure.Containers.Tools.Targets" Version="1.23.0" />
+    <PackageReference Include="SkiaSharp" Version="3.119.4" />
+    <PackageReference Include="SkiaSharp.HarfBuzz" Version="3.119.4" />
+    <PackageReference Include="SkiaSharp.NativeAssets.Linux" Version="3.119.4" />
+    <PackageReference Include="Microsoft.Data.SqlClient" Version="8.0.0" />
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.16" />
+    <!-- SqlClient 8.0.0 brings System.Text.Json and Microsoft.Bcl.Cryptography 10.0.15 (GHSA-jhxf-6qff-p2jg, GHSA-mr7c-36pq-2g89): patched versions -->
+    <PackageReference Include="System.Text.Json" Version="10.0.16" />
+    <PackageReference Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
+    <PackageReference Include="System.Management" Version="8.0.0" />
+    <PackageReference Include="System.Runtime.Caching" Version="8.0.1" />
+    <PackageReference Include="System.Drawing.Common" Version="8.0.34" />
+    <PackageReference Include="System.Text.Encoding.CodePages" Version="8.0.0" />
+    <PackageReference Include="Microsoft.Win32.Registry" Version="5.0.0" />
+  </ItemGroup>
+
+  <!-- LOCAL-DK-TEST: the DK library of this repository (its project) and the DK core (Debug build) in place of the
+       NuGet package. To test the local build: remove the comment marks around the ItemGroup below and comment out
+       the NUGET-DK-TEST ItemGroup; to go back, the other way round.
+  <ItemGroup>
+    <ProjectReference Include="..\NDK.ASPNET\NDK_ASPNET8.csproj" />
+    <Reference Include="TatukGIS_DK11_NET">
+      <HintPath>..\NDK\bin\Debug\TatukGIS_DK11_NET.dll</HintPath>
+    </Reference>
+  </ItemGroup>
+  -->
+
+  <!-- NUGET-DK-TEST: the TatukGIS.DK.ASPNETCore package, as the users build the samples. Version "*": the newest
+       stable package of the package sources (NuGet.Config), so a build after the nightly build takes its package; a
+       fixed version (e.g. 120.0.44209, the newest on nuget.org on 2026-12-17) tests one package. For a package that
+       is not on nuget.org, add its folder to the package sources (NuGet.Config). -->
+  <ItemGroup>
+    <PackageReference Include="TatukGIS.DK.ASPNETCore" Version="121.0.44824-Unstable2daily221" />
+  </ItemGroup>
+</Project>

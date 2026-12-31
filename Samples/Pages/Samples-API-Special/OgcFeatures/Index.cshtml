@@ -1,0 +1,255 @@
+﻿@page
+@{
+    ViewData["Title"] = "OGC API - Features";
+}
+
+<script>
+    // the page: a service and its collections, a layer for a collection, the attributes of a clicked feature
+    function el(_id) {
+        return document.getElementById(_id);
+    }
+
+    function setStatus(_text) {
+        el("Status").textContent = _text;
+    }
+
+    // a handler command; an answer { error } also when the request fails
+    async function ask(_gis, _name, _args) {
+        try {
+            const r = await _gis.Invoke(_name, _args);
+            return r || { error: "No answer." };
+        } catch (e) {
+            return { error: String(e.message || e) };
+        }
+    }
+
+    // the collections of the chosen service in the list; the first time also the layer of its sample collection
+    async function loadCollections(_gis, _addSample) {
+        const service = el("selService").value;
+        const list = el("selCollection");
+        list.disabled = true;
+        el("btnAdd").disabled = true;
+        list.replaceChildren(new Option("reading the collections...", ""));
+        setStatus("Reading the collections of the service...");
+        const r = await ask(_gis, "collections", { service: service });
+        if (service !== el("selService").value)
+            return; // another service was chosen meanwhile
+        if (r.error) {
+            list.replaceChildren(new Option("none", ""));
+            setStatus(r.error);
+            return;
+        }
+        list.replaceChildren(...r.collections.map(function (c) {
+            return new Option(c.title + " (" + c.id + ")", c.id);
+        }));
+        list.value = r.collection;
+        el("txtFilter").value = r.filter;
+        el("txtFilter").placeholder = r.filter ? "for example " + r.filter : "this service does not filter";
+        list.disabled = false;
+        el("btnAdd").disabled = false;
+        setStatus(r.collections.length + " collections");
+        if (_addSample)
+            await addLayer(_gis);
+    }
+
+    // a layer of the chosen collection; the map is drawn again for it and zoomed to the collection
+    async function addLayer(_gis) {
+        el("btnAdd").disabled = true;
+        setStatus("Opening the collection...");
+        const r = await ask(_gis, "add", {
+            service: el("selService").value,
+            collection: el("selCollection").value,
+            filter: el("txtFilter").value,
+            max: Number(el("selMax").value)
+        });
+        el("btnAdd").disabled = false;
+        setStatus(r.error ? r.error : "Added: " + r.caption);
+    }
+
+    // the layers of the services with the number of features each holds and the errors of the last map: after each
+    // map
+    let layersAsked = false;
+    async function showLayers(_gis) {
+        if (layersAsked)
+            return;
+        layersAsked = true;
+        const list = await ask(_gis, "layers");
+        layersAsked = false;
+        const body = el("tblLayers").tBodies[0];
+        body.replaceChildren();
+        if (!Array.isArray(list))
+            return;
+        list.forEach(function (l) {
+            const tr = body.insertRow();
+            tr.dataset.layer = l.name;
+            tr.insertCell().textContent = l.caption;
+            tr.insertCell().textContent = l.features + (l.features >= l.max ? " (the limit)" : "");
+            if (l.error) {
+                tr.classList.add("ogc-error");
+                tr.cells[1].textContent += " - not drawn: " + l.error;
+                setStatus(l.caption + ": " + l.error);
+            }
+            const button = document.createElement("button");
+            button.type = "button";
+            button.textContent = "Remove";
+            button.addEventListener("click", async function () {
+                const r = await ask(_gis, "remove", { name: l.name });
+                if (r.error)
+                    setStatus(r.error);
+            });
+            tr.insertCell().appendChild(button);
+        });
+        el("tblLayers").hidden = list.length === 0;
+    }
+
+    // the attributes of a feature in a table (text, never markup of the data)
+    function popupOf(_result) {
+        const div = document.createElement("div");
+        div.className = "ogc-popup";
+        const title = document.createElement("b");
+        title.textContent = _result.layer;
+        div.appendChild(title);
+        const table = document.createElement("table");
+        _result.fields.forEach(function (_field) {
+            const tr = table.insertRow();
+            tr.insertCell().textContent = _field[0];
+            tr.insertCell().textContent = _field[1];
+        });
+        div.appendChild(table);
+        return div;
+    }
+
+    // called by the viewer tag (on-load) while the page loads: the controls under the map come later
+    function OGC_Load(_gis) {
+        if (document.readyState === "loading") {
+            document.addEventListener("DOMContentLoaded", function () { OGC_Load(_gis); });
+            return;
+        }
+        el("selService").addEventListener("change", function () { loadCollections(_gis, false); });
+        el("btnAdd").addEventListener("click", function () { addLayer(_gis); });
+        el("btnFullExtent").addEventListener("click", function () { _gis.SendGisCommand("FullExtent"); });
+        _gis.AddEventListener("endrequest", function (e) {
+            if (e.Status === "done")
+                showLayers(_gis);
+        });
+
+        // a click: the feature there (6 pixels around the point) is selected on the server; its attributes in a popup
+        _gis.AddEventListener("click", async function (e) {
+            e.PreventDefault();
+            const ext = _gis.VisibleExtent();
+            const perPixel = (ext.XMax - ext.XMin) / _gis.GisMainDiv().clientWidth;
+            _gis.ClosePopups();
+            const point = e.Map;
+            const r = await ask(_gis, "identify", { x: point.X, y: point.Y, tolerance: 6 * perPixel });
+            if (r.error) {
+                setStatus(r.error);
+                return;
+            }
+            if (!r.found) {
+                setStatus("No feature here.");
+                return;
+            }
+            setStatus(r.layer + ", feature " + r.uid);
+            _gis.ShowPopup(point, popupOf(r));
+        });
+
+        loadCollections(_gis, true);
+    }
+</script>
+
+<h1>OGC API - Features client</h1>
+<h2 class="comment"><a href="../Samples-API-Special">Special API samples</a></h2>
+<p class="comment">
+    Add collections of public OGC API - Features services to the map as layers of the DK, each with a CQL2 filter
+    and a limit of features of its own. The layer reads the features of the drawn extent from the service, page by
+    page. Click a feature to see its attributes.
+</p>
+
+<div class="ogc-tools">
+    <label>
+        Service
+        <select id="selService">
+            @foreach (OgcFeaturesService service in OgcFeaturesSampleHandler.Services)
+            {
+                <option value="@service.Key">@service.Title</option>
+            }
+        </select>
+    </label>
+    <label>
+        Collection
+        <select id="selCollection" disabled><option value="">reading the collections...</option></select>
+    </label>
+</div>
+<div class="ogc-tools">
+    <label>CQL2 filter <input id="txtFilter" type="text" size="36" maxlength="500" /></label>
+    <label>
+        Features at most
+        <select id="selMax">
+            <option>500</option>
+            <option selected>2000</option>
+            <option>10000</option>
+        </select>
+    </label>
+    <button id="btnAdd" type="button" disabled>Add the layer</button>
+</div>
+
+<div class="ogc">
+    <gis-viewer-web id="GIS" mode="Auto" width="720px" height="480px" image-format="Png" hidpi="true"
+                    border-style="solid" border-color="#999999" border-width="1px"
+                    handler="ogc-features" release-on-leave="true" on-load="OGC_Load(GIS)">
+    </gis-viewer-web>
+    <gis-legend-web id="GIS_Legend" for="GIS" html="true" width="220px" height="480px"
+                    border-style="solid" border-color="#999999" border-width="1px">
+    </gis-legend-web>
+</div>
+<div class="ogc-tools">
+    <button id="btnFullExtent" type="button">Whole world</button>
+    <span id="Status"></span>
+</div>
+<table id="tblLayers" class="ogc-layers" hidden>
+    <thead><tr><th>Layer</th><th>Features held</th><th></th></tr></thead>
+    <tbody></tbody>
+</table>
+
+<div class="desc">
+    <hr />
+    <p>This sample shows:</p>
+    <ul>
+        <li>
+            TGIS_LayerOGCAPIFeatures: a vector layer of a collection of an OGC API - Features service
+            (ServiceURL, CollectionId), with a CQL2-text filter that the service applies (CqlFilter; the ldproxy
+            service filters, for example <code>RTY IN (1, 2)</code> are the motorways and the roads of limited
+            access of the road collection) and a limit of the features it reads (MaxFeatures)
+        </li>
+        <li>
+            the layer reads the features of the drawn extent page by page and keeps those of the last extent: a
+            redraw or a zoom inside the extent sends no request (CacheMode LastExtent); the table gives the number
+            of features each layer holds (FeatureCount)
+        </li>
+        <li>
+            GetAvailableLayers: the collections of a service that have features, read once for all users and kept
+            for some minutes
+        </li>
+        <li>
+            DK server code called from the page with GIS.Invoke (App_Code/OgcFeaturesSampleHandler.cs): the page
+            adds and removes layers, asks for the layers, and asks what a click hit (Viewer.Locate); the feature is
+            selected on the server and the map is drawn again with the answer
+        </li>
+        <li>
+            the server opens only the services of its list: the page sends a key of the list, never an address. A
+            server that opens any address a browser sends can be made to read the addresses of its own network
+            (server-side request forgery).
+        </li>
+    </ul>
+    <hr />
+</div>
+
+<style>
+    .ogc { display: flex; gap: 8px; align-items: flex-start; }
+    .ogc-tools { display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; margin: 0.5rem 0; }
+    .ogc-layers { margin-top: 0.5rem; border-collapse: collapse; }
+    .ogc-layers th, .ogc-layers td { padding: 2px 10px 2px 0; text-align: left; }
+    .ogc-layers .ogc-error td { color: #b00020; }
+    .ogc-popup table { font-size: 12px; border-collapse: collapse; }
+    .ogc-popup td { padding: 0 6px 0 0; vertical-align: top; }
+</style>

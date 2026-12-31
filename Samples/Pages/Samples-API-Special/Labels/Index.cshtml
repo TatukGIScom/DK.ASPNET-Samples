@@ -1,0 +1,220 @@
+﻿@page
+@model Samples.Pages.Samples_API_Special.Labels.IndexModel
+@{
+    ViewData["Title"] = "Home page";
+}
+
+<script type="text/javascript">
+    // the cities, a route through some of them and a note, as layers of the browser
+    let cities = null;
+    let route = null;
+    let note = null;
+    let hover = null; // the city under the mouse
+
+    // the city under the mouse is drawn with these params; the layer is not in the viewer
+    const highlight = new TGIS_LayerVector();
+    highlight.Name = "highlight";
+    highlight.Params.Marker.Size = 12;
+    highlight.Params.Marker.FillStyle = "#ffcc00";
+    highlight.Params.Marker.StrokeStyle = "#d33";
+    highlight.Params.Marker.LineWidth = 2;
+    highlight.Params.Label.Field = "name";
+    highlight.Params.Label.Font = "bold 13px sans-serif";
+    highlight.Params.Label.StrokeStyle = "#fff";
+
+    const ROUTE = ["Szczecin", "Poznan", "Lodz", "Warszawa (warsaw)", "Lublin"];
+
+    // the positions of a city name, tried in order: the first free one is used
+    const POSITIONS = [TGIS_LabelPosition.UpRight, TGIS_LabelPosition.UpLeft,
+                       TGIS_LabelPosition.DownRight, TGIS_LabelPosition.DownLeft];
+
+    function GIS_FullExtent_Click() {
+        GIS.SendGisCommand("FullExtent");
+    }
+    function GIS_ZoomIn_Click() {
+        GIS.SendGisCommand("ZoomIn");
+    }
+    function GIS_ZoomOut_Click() {
+        GIS.SendGisCommand("ZoomOut");
+    }
+
+    function setCandidates(_on) {
+        cities.Params.Label.Positions = _on ? POSITIONS : [];
+        GIS.Draw();
+    }
+    function setAvoidMarkers(_on) {
+        GIS.Renderer.LabelsAllocator.AvoidMarkers = _on;
+        GIS.Draw();
+    }
+    function setEnd(_kind) {
+        route.Params.Line.EndMarker = _kind;
+        GIS.Draw();
+    }
+    function setArrows(_on) {
+        route.Params.Line.ArrowSpacing = _on ? 60 : 0;
+        GIS.Draw();
+    }
+    function setAngle(_degrees) {
+        note.Params.Label.Angle = _degrees * Math.PI / 180;
+        GIS.Draw();
+    }
+
+    // the city under the mouse, within 8 pixels
+    function cityAt(gis, pt) {
+        const found = gis.LocateAll(pt, 8).filter(function (r) { return r.Layer === cities; });
+        return found.length ? found[0].Shape : null;
+    }
+
+    // after each drawing: the city under the mouse as a temporary shape, and the size of the note
+    function afterDraw(gis, rdr) {
+        if (hover) {
+            const shp = TGIS_GeometryFactory.CreateShape(TGIS_ShapeType.Point);
+            shp.AddPart();
+            shp.AddPoint(hover.GetPoint(0, 0));
+            shp.SetField("name", hover.GetField("name"));
+            rdr.DrawShapeEx(shp, highlight, true);
+        }
+        const box = note ? rdr.MeasureLabel(note.Items[0]) : null;
+        document.getElementById("noteBox").textContent = box ?
+            "the note takes " + Math.round(box.XMax - box.XMin) + " x " + Math.round(box.YMax - box.YMin) + " pixels" : "";
+    }
+
+    // the layers of the browser from the cities of the map
+    function addLayers(gis, list) {
+        cities = new TGIS_LayerVector();
+        cities.Name = "cities";
+        cities.Params.Marker.Size = 5;
+        cities.Params.Marker.FillStyle = "#d33";
+        cities.Params.Marker.StrokeStyle = "#fff";
+        cities.Params.Marker.LineWidth = 1;
+        cities.Params.Label.Field = "name";
+        cities.Params.Label.Font = "11px sans-serif";
+        cities.Params.Label.FillStyle = "#222";
+        cities.Params.Label.StrokeStyle = "rgba(255,255,255,0.8)";
+        cities.Params.Label.Allocator = true; // names do not cover each other
+        cities.Params.Label.Positions = POSITIONS;
+        const byName = {};
+        for (const c of list) {
+            const shp = cities.CreateShape(TGIS_ShapeType.Point);
+            shp.AddPart();
+            shp.AddPoint(GisPoint(c.x, c.y));
+            shp.SetField("name", c.name);
+            byName[c.name] = c;
+        }
+        cities.RecalcExtent();
+
+        route = new TGIS_LayerVector();
+        route.Name = "route";
+        route.Params.Line.StrokeStyle = "#1e6ec8";
+        route.Params.Line.LineWidth = 3;
+        route.Params.Line.LineCap = "round";
+        route.Params.Line.LineJoin = "round";
+        route.Params.Line.StartMarker = TGIS_LineDecoration.Circle;
+        route.Params.Line.EndMarker = TGIS_LineDecoration.Arrow;
+        route.Params.Line.ArrowSpacing = 60;
+        const line = route.CreateShape(TGIS_ShapeType.Arc);
+        line.AddPart();
+        for (const name of ROUTE)
+            if (byName[name])
+                line.AddPoint(GisPoint(byName[name].x, byName[name].y));
+        route.RecalcExtent();
+
+        // a note of three lines in a frame at the middle of the route, turned around its point
+        note = new TGIS_LayerVector();
+        note.Name = "note";
+        note.Params.Marker.Size = 0;
+        note.Params.Label.Text = "Route\n" + ROUTE[0] + " - " + ROUTE[ROUTE.length - 1] + "\n" + ROUTE.length + " cities";
+        note.Params.Label.Font = "12px sans-serif";
+        note.Params.Label.FillStyle = "#1e6ec8";
+        note.Params.Label.Alignment = TGIS_LabelAlignment.Center;
+        note.Params.Label.PositionVertical = TGIS_LabelVPosition.Center;
+        note.Params.Label.PositionHorizontal = TGIS_LabelHPosition.Center;
+        note.Params.Label.OutlineStrokeStyle = "#1e6ec8";
+        const e = route.Extent;
+        const pin = note.CreateShape(TGIS_ShapeType.Point);
+        pin.AddPart();
+        pin.AddPoint(GisPoint((e.XMin + e.XMax) / 2, (e.YMin + e.YMax) / 2 + (e.YMax - e.YMin) / 4));
+        note.RecalcExtent();
+
+        gis.Add(route);
+        gis.Add(cities);
+        gis.Add(note);
+        gis.Draw();
+        document.getElementById("count").textContent = list.length + " cities";
+    }
+
+    function GIS_Load(gis) {
+        gis.OnAfterDraw = afterDraw;
+        gis.AddEventListener("mousemove", function (e) {
+            const shp = cities ? cityAt(gis, e.Screen) : null;
+            if (shp !== hover) {
+                hover = shp;
+                gis.Draw();
+            }
+        });
+        gis.AddEventListener("mouseleave", function () {
+            if (hover) {
+                hover = null;
+                gis.Draw();
+            }
+        });
+
+        fetch("?handler=Cities&gis_id=" + encodeURIComponent(gis.Id))
+            .then(function (r) { return r.ok ? r.json() : []; })
+            .then(function (list) { addLayers(gis, list); });
+    }
+</script>
+
+<h1>Labels and Lines</h1>
+<h2 class="comment"><a href="../Samples-API-Special">Special API samples</a></h2>
+<br />
+
+<div id="UpdatePanel1" class="form-group mb-2 mr-sm-2">
+    <img id="GIS_FullExtent" onclick="GIS_FullExtent_Click()" src="~/Images/fullextent.gif" />
+    <img id="GIS_ZoomIn" onclick="GIS_ZoomIn_Click()" src="~/Images/zoomin.gif" />
+    <img id="GIS_ZoomOut" onclick="GIS_ZoomOut_Click()" src="~/Images/zoomout.gif" />
+    &nbsp;
+    <input type="checkbox" id="candidates" checked onchange="setCandidates(this.checked)" />
+    <label for="candidates">Names at the first free position</label>
+    <input type="checkbox" id="avoid" onchange="setAvoidMarkers(this.checked)" />
+    <label for="avoid">Names do not cover cities</label>
+    <br />
+    <label for="end">End of the route</label>
+    <select id="end" onchange="setEnd(this.value)">
+        <option value="arrow" selected>arrow</option>
+        <option value="circle">dot</option>
+        <option value="box">square</option>
+        <option value="bar">bar</option>
+        <option value="">none</option>
+    </select>
+    <input type="checkbox" id="arrows" checked onchange="setArrows(this.checked)" />
+    <label for="arrows">Arrows along the route</label>
+    &nbsp;
+    <label for="angle">Note angle</label>
+    <input type="range" id="angle" min="-90" max="90" step="5" value="0" oninput="setAngle(this.value)" />
+</div>
+
+<gis-viewer-web id="@Model.GIS.Id" mode="Drag" width="640px" height="420px" image-format="Png" border-style="solid" border-color="#999999" border-width="1px" on-load="GIS_Load(@Model.GIS.Name)">
+</gis-viewer-web>
+
+<div class="desc">
+    <span id="count" style="color:#777"></span>, <span id="noteBox" style="color:#777"></span>
+</div>
+
+<div class="desc">
+    <hr />
+    <p>
+        The cities, the route and the note are layers of the browser, drawn over the map of the server. A name of a
+        city is placed above it to the right, or at the next free one of three other positions; a name with no free
+        position is not drawn. With "Names do not cover cities" the names also keep off the markers of other
+        cities. Zoom in to see more names.
+    </p>
+    <p>
+        The route has a dot at its start, a mark chosen above at its end, and arrows along it. The note of three
+        lines is in a frame; the slider turns it around its point. The renderer measures the box the note takes.
+    </p>
+    <p>
+        The city under the mouse is drawn bigger, with its name, as a temporary shape that is in no layer.
+    </p>
+    <hr />
+</div>

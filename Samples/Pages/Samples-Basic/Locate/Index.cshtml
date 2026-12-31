@@ -1,0 +1,97 @@
+﻿@page
+@using TatukGIS.NDK.ASPNET.Controllers
+@model Samples.Pages.Samples_Basic.Locate.IndexModel
+@{
+    ViewData["Title"] = "Home page";
+}
+
+<script type="text/javascript">
+    function GIS_FullExtent_Click() {
+        GIS.SendGisCommand("FullExtent");
+    }
+    function GIS_ZoomIn_Click() {
+        GIS.SendGisCommand("ZoomIn");
+    }
+    function GIS_ZoomOut_Click() {
+        GIS.SendGisCommand("ZoomOut");
+    }
+
+
+</script>
+
+<h1>Locate a district</h1>
+<h2 class="comment"><a href="../Samples-Basic">Simple Samples</a></h2>
+<br />
+
+<table style="width: 237px; height: 204px" cellspacing="0" cellpadding="0" border="0">
+    <tbody>
+        <tr>
+            <td>
+                <div id="UpdatePanel1" class="form-group mb-2 mr-sm-2">
+                    <img id="GIS_FullExtent" onclick="GIS_FullExtent_Click()" src="~/Images/fullextent.gif" />
+                    <img id="GIS_ZoomIn" onclick="GIS_ZoomIn_Click()" src="~/Images/zoomin.gif" />
+                    <img id="GIS_ZoomOut" onclick="GIS_ZoomOut_Click()" src="~/Images/zoomout.gif" />
+                </div>
+            </td>
+        </tr>
+        <tr>
+            <td height="100%">
+                <gis-viewer-web id="@Model.GIS.Id" height="320px" width="480px" image-format="Png" border-style="solid" border-color="#999999" border-width="1px">
+                </gis-viewer-web>
+                <div id="GIS_DIV" style="width: 100%; position: relative; pointer-events: none;">
+                    <div style="position: absolute; width: 150px; bottom: 3px;">
+                        <gis-north-arrow-web id="@Model.GIS_NorthArrow.Id" width="50px" height="50px" image-format="Png">
+                        </gis-north-arrow-web>
+                        <gis-scale-web id="@Model.GIS_Scale.Id" width="150px" height="27px" image-format="Png" fore-color="White">
+                        </gis-scale-web>
+                    </div>
+                </div>
+            </td>
+        </tr>
+    </tbody>
+</table>
+
+<div id="UpdatePanel2" style="display:none">
+
+    <table id="TableDesc" style="background-color:Transparent;border-color:background;border-width:1px;border-style:Solid;width:250px;">
+        <tbody>
+            <tr>
+                <td style="font-weight:bold;">County:</td>
+                <td id="County"></td>
+            </tr>
+            <tr>
+                <td style="font-weight:bold;">Region:</td>
+                <td id="Region"></td>
+            </tr>
+            <tr>
+                <td style="font-weight:bold;">Population:</td>
+                <td id="Population"></td>
+            </tr>
+        </tbody>
+    </table>
+</div>
+
+<div class="desc">
+    <p>
+        <span id="LabelDesc" class="comment">Click on the map to identify.</span>
+    </p>
+    <hr />
+    <p>
+        This sample shows how to access information associated with shapes using the "Identify"
+        option. Function <code>Locate</code> returns a <code>uid</code> to get object data with
+        function <code>Field</code>.
+    </p>
+    <p>
+        Notice that description for wisconsin.shp is not written in the locateCounty.ttkgp file.
+        Here we use the initialization of the wisconsin.shp.ini file. This is a very useful
+        method when there is a need to prepare more than one project with shapes that look and
+        work identically.
+    </p>
+    <hr />
+</div>
+
+<script type="text/javascript">
+    GIS.OnAfterSelect = (idGis) => {
+        $("#UpdatePanel2").show();
+    };
+</script>

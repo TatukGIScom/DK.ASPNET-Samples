@@ -1,0 +1,43 @@
+﻿@page
+@model IndexModel
+@{
+    ViewData["Title"] = "Home page";
+}
+
+<h1>Simple samples</h1>
+<h3 class="comment">
+    <a href="@Url.Content("~/")">All Samples</a></h3>
+    <br />
+
+    <h3>Locate</h3>
+    <ul>
+        <li><a href="Samples-Basic/Locate">Locate a county by clicking</a></li>
+        <li><a href="Samples-Basic/LocateCounty">Locate a county by clicking- full screen, tablet friendly</a></li>
+        <li><a href="Samples-Basic/LocateCountyLeaflet">Locate a county by clicking - full screen, leaflet</a></li>
+        <li><a href="Samples-Basic/DCW">Select a city from the list (on DCW map)</a></li>
+    </ul>
+
+    <h3>Rendering & Thematic mapping</h3>
+    <ul>
+        <li><a href="Samples-Basic/Render">Simple rendering & PDF printing</a></li>
+        <li><a href="Samples-Basic/Wisconsin">Thematic map</a></li>
+    </ul>
+
+    <h3>Layer manipulation</h3>
+    <ul>
+        <li><a href="Samples-Basic/Washington">Choice of visible layers</a></li>
+        <li><a href="Samples-Basic/Markup">Map in markup, server code in a viewer handler</a></li>
+        <li><a href="Samples-Basic/AutoSize">Map that fits its box, with a strict Content-Security-Policy</a></li>
+        <li><a href="Samples-Basic/LegendTree">Legend as a tree of HTML elements: check boxes, expand buttons, symbols</a></li>
+    </ul>
+
+    <h3>Image manipulation</h3>
+    <ul>
+        <li><a href="Samples-Basic/Transparency">Raster image transparency</a></li>
+        <li><a href="Samples-Basic/Photo">Image pixel manipulation</a></li>
+    </ul>
+
+    <h3>Custom Draw</h3>
+    <ul>
+        <li><a href="Samples-Basic/CustomDraw">Custom draw with the map renderer</a></li>
+    </ul>

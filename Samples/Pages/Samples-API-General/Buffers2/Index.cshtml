@@ -1,0 +1,122 @@
+﻿@page
+@using TatukGIS.NDK.ASPNET.Controllers
+@model Samples.Pages.Samples_API_General.Buffers2.IndexModel
+@{
+    ViewData["Title"] = "Home page";
+}
+
+<script type="text/javascript">
+    function GIS_FullExtent_Click() {
+        GIS.SendGisCommand("FullExtent");
+    }
+    function GIS_ZoomIn_Click() {
+        GIS.SendGisCommand("ZoomIn");
+    }
+    function GIS_ZoomOut_Click() {
+        GIS.SendGisCommand("ZoomOut");
+    }
+
+
+    function Button_Click(val) {
+        document.getElementById("BufferValue").value = val;
+        GIS.SendToHandler("?handler=ButtonClick", { gis_id: GIS.Id, buffer: val });
+    }
+
+    function updateClass(btn) {
+        var c = document.getElementById("UpdatePanel2").children;
+        for (var i = 0; i < c.length; i++) {
+            c[i].classList.remove('btn-primary');
+            c[i].classList.add('btn-secondary');
+        }
+
+        btn.classList.remove('btn-secondary');
+        btn.classList.add('btn-primary');
+    }
+</script>
+
+<h1>Select with Buffer</h1>
+<h2 class="comment"><a href="../Samples-API-General">General API samples</a></h2>
+<br />
+
+<table cellspacing="0" cellpadding="0" border="0">
+    <tbody>
+        <tr>
+            <td>
+                <div id="UpdatePanel1" class="form-group mb-2 mr-sm-2">
+                    <img id="GIS_FullExtent" onclick="GIS_FullExtent_Click()" src="~/Images/fullextent.gif" />
+                    <img id="GIS_ZoomIn" onclick="GIS_ZoomIn_Click()" src="~/Images/zoomin.gif" />
+                    <img id="GIS_ZoomOut" onclick="GIS_ZoomOut_Click()" src="~/Images/zoomout.gif" />
+                </div>
+            </td>
+        </tr>
+        <tr>
+            <td>
+                <gis-viewer-web id="@Model.GIS.Id" height="320px" width="480px" image-format="Png" border-style="solid" border-color="#999999" border-width="1px">
+                </gis-viewer-web>
+            </td>
+        </tr>
+    </tbody>
+</table>
+
+
+<div id="UpdatePanel2">
+    <button id="Button0" type="button" class="btn btn-secondary btn-sm active" onclick="Button_Click(0);updateClass(this);"> 0</button>
+    <button id="Button1" type="button" class="btn btn-secondary btn-sm" onclick="Button_Click(20);updateClass(this);">20</button>
+    <button id="Button2" type="button" class="btn btn-secondary btn-sm" onclick="Button_Click(40);updateClass(this);">40</button>
+    <button id="Button3" type="button" class="btn btn-secondary btn-sm" onclick="Button_Click(60);updateClass(this);">60</button>
+    <button id="Button4" type="button" class="btn btn-secondary btn-sm" onclick="Button_Click(80);updateClass(this);">80</button>
+    <button id="Button5" type="button" class="btn btn-secondary btn-sm" onclick="Button_Click(100);updateClass(this);">100</button>
+    <button id="Button6" type="button" class="btn btn-secondary btn-sm" onclick="Button_Click(120);updateClass(this);">120</button>
+    <button id="Button7" type="button" class="btn btn-secondary btn-sm" onclick="Button_Click(140);updateClass(this);">140</button>
+    <button id="Button8" type="button" class="btn btn-secondary btn-sm" onclick="Button_Click(160);updateClass(this);">160</button>
+    <button id="Button9" type="button" class="btn btn-secondary btn-sm" onclick="Button_Click(180);updateClass(this);">180</button>
+    <button id="Button10" type="button" class="btn btn-secondary btn-sm" onclick="Button_Click(200);updateClass(this);">200</button>
+    <button id="Button11" type="button" class="btn btn-secondary btn-sm" onclick="Button_Click(220);updateClass(this);">220</button>
+    <input type="hidden" asp-for="BufferValue" />
+</div>
+<p>
+    <table id="Table_Desc" style="background-color:#CCCCCC;border-color:#999999;border-width:1px;border-style:solid;width:270px;">
+        <tr>
+            <td>
+                <span id="LblDesc" style="font-weight:bold;">Selected counties:</span>
+                <br />
+                <table id="StatesList" cellspacing="0" style="border-collapse:collapse;">
+                    
+                </table>
+            </td>
+        </tr>
+    </table>
+</p>
+
+
+
+<div class="desc">
+    <hr />
+    <p>
+        This sample demonstrates the following:
+    </p>
+    <ul>
+        <li>
+            use buffers to create shapes
+        </li>
+        <li>
+            set buffer size
+        </li>
+        <li>
+            use FindFirst and FindNext to search for shapes on a layer
+        </li>
+        <li>
+            use the function TGIS_Topology.Create
+        </li>
+        <li>
+            use the topology function MakeBuffer
+        </li>
+    </ul>
+    <p>
+        In this sample, select the buffer size to perform the selection of all
+        polygons that at least partially overlap with the area of the buffer.
+        The names of the selected polygons are listed in the box below the map
+        window.
+    </p>
+    <hr />
+</div>

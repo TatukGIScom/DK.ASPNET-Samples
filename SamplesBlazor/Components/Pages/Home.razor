@@ -1,0 +1,91 @@
+﻿@page "/"
+@rendermode InteractiveServer
+
+<PageTitle>Map - TatukGIS DK for Blazor</PageTitle>
+
+<h1>Map</h1>
+<p class="about">
+    A map of Poland with its legend, scale and north arrow. Drag and zoom it, click a city to see its name: the
+    page works with the viewer on the server (UseViewerAsync) and the map follows. The extent below is bound to
+    the map (@@bind-Extent).
+</p>
+
+<div class="toolbar">
+    <button id="mode-auto" class="@Active(TGIS_ViewerMode.Auto)" @onclick="() => mode = TGIS_ViewerMode.Auto">Auto</button>
+    <button id="mode-drag" class="@Active(TGIS_ViewerMode.Drag)" @onclick="() => mode = TGIS_ViewerMode.Drag">Drag</button>
+    <button id="mode-zoom" class="@Active(TGIS_ViewerMode.Zoom)" @onclick="() => mode = TGIS_ViewerMode.Zoom">Zoom</button>
+    <button id="mode-select" class="@Active(TGIS_ViewerMode.Select)" @onclick="() => mode = TGIS_ViewerMode.Select">Select</button>
+    <span class="sep"></span>
+    <button id="zoom-in" disabled="@(!ready)" @onclick="@(() => gis.SendCommandAsync("ZoomIn"))">Zoom in</button>
+    <button id="zoom-out" disabled="@(!ready)" @onclick="@(() => gis.SendCommandAsync("ZoomOut"))">Zoom out</button>
+    <button id="full-extent" disabled="@(!ready)" @onclick="@(() => gis.FullExtentAsync())">Full extent</button>
+    <span class="sep"></span>
+    <button id="toggle-cities" disabled="@(!ready)" @onclick="ToggleCitiesAsync">@(citiesOn ? "Hide" : "Show") the cities</button>
+</div>
+
+<div class="map-row">
+    <TGIS_ViewerBlazor @ref="gis" Name="GIS" Height="480px" class="map" Mode="mode" @bind-Extent="extent"
+                       OnLoad="OpenProject" OnReady="() => ready = true" OnClick="ClickAsync"
+                       OnViewChanged="ViewChanged" />
+    <div class="side">
+        <TGIS_LegendBlazor For="GIS" Width="220px" Height="300px" />
+        <TGIS_ScaleBlazor For="GIS" Width="200px" />
+        <TGIS_NorthArrowBlazor For="GIS" />
+    </div>
+</div>
+
+<dl class="status">
+    <dt>Extent</dt>
+    <dd id="extent">@ExtentText</dd>
+    <dt>Scale</dt>
+    <dd id="scale">@scaleText</dd>
+    <dt>Clicked</dt>
+    <dd id="clicked">@clicked</dd>
+    <dt>Cities</dt>
+    <dd id="cities">@(citiesOn ? "shown" : "hidden")</dd>
+</dl>
+
+@code {
+    private TGIS_ViewerBlazor gis;
+    private TGIS_ViewerMode? mode = TGIS_ViewerMode.Auto; // a click shows a city, a drag moves the map
+    private TGIS_Extent? extent;
+    private bool ready;
+    private bool citiesOn = true;
+    private string scaleText = "";
+    private string clicked = "";
+
+    private string ExtentText => extent.HasValue
+        ? $"{extent.Value.XMin:F4}, {extent.Value.YMin:F4} - {extent.Value.XMax:F4}, {extent.Value.YMax:F4}"
+        : "";
+
+    private string Active(TGIS_ViewerMode _mode) => mode == _mode ? "active" : null;
+
+    // runs once, on the server, when the viewer is made: the sample data is not in the content root
+    private static void OpenProject(TGIS_ViewerWeb _viewer) => _viewer.Open(SampleData.Poland);
+
+    private void ViewChanged(TGIS_BlazorViewEventArgs _e) => scaleText = _e.ScaleText;
+
+    // the city at the click, found by the viewer on the server
+    private async Task ClickAsync(TGIS_BlazorMouseEventArgs _e)
+    {
+        clicked = await gis.UseViewerAsync(v =>
+        {
+            if (v.Locate(_e.MapPoint, 5 / v.Zoom) is not TGIS_Shape shp)
+                return "nothing";
+            return (shp.Layer.FindField("PPPTNAME") >= 0)
+                ? shp.Layer.Name + ": " + shp.GetField("PPPTNAME")
+                : shp.Layer.Name + " #" + shp.Uid;
+        });
+    }
+
+    // a change of the viewer on the server; the map is drawn again
+    private async Task ToggleCitiesAsync()
+    {
+        citiesOn = await gis.UseViewerAsync(v =>
+        {
+            TGIS_Layer layer = v.Get("city1");
+            layer.Active = !layer.Active;
+            return layer.Active;
+        }, true);
+    }
+}

@@ -1,0 +1,71 @@
+﻿@page
+@using TatukGIS.NDK.ASPNET.Controllers
+@model Samples.Pages.Samples_API_General.Rotation.IndexModel
+@{
+    ViewData["Title"] = "Home page";
+}
+
+<script type="text/javascript">
+
+    var myTimer;
+
+    function GIS_FullExtent_Click() {
+        GIS.SendGisCommand("FullExtent");
+    }
+    function GIS_ZoomIn_Click() {
+        GIS.SendGisCommand("ZoomIn");
+    }
+    function GIS_ZoomOut_Click() {
+        GIS.SendGisCommand("ZoomOut");
+    }
+
+    function BtnRotateClick() {
+        var fangle = parseFloat($("#AngleBox").val());
+        if (isNaN(fangle)) return;
+        GIS.SendToHandler("?handler=Rotation", { gis_id: GIS.Id, angle: fangle });
+    }
+
+</script>
+
+<h1>Map Rotation</h1>
+<h2 class="comment"><a href="../Samples-API-General">General API samples</a></h2>
+<br />
+
+<table style="width: 237px; height: 204px" cellspacing="0" cellpadding="0" border="0">
+    <tbody>
+        <tr>
+            <td>
+                <div id="UpdatePanel1" class="form-group mb-2 mr-sm-2">
+                    <img id="GIS_FullExtent" onclick="GIS_FullExtent_Click()" src="~/Images/fullextent.gif" />
+                    <img id="GIS_ZoomIn" onclick="GIS_ZoomIn_Click()" src="~/Images/zoomin.gif" />
+                    <img id="GIS_ZoomOut" onclick="GIS_ZoomOut_Click()" src="~/Images/zoomout.gif" />
+                </div>
+            </td>
+        </tr>
+        <tr>
+            <td>
+                <gis-viewer-web id="@Model.GIS.Id" height="320px" width="480px" image-format="Png" border-style="solid" border-color="#999999" border-width="1px">
+                </gis-viewer-web>
+            </td>
+        </tr>
+    </tbody>
+</table>
+
+<p>
+    <div id="UpdatePanel2" class="form-group form-inline">
+
+        <label for="AngleBox" id="Label1" class="bold mb-2 mr-sm-2">Enter rotation angle (degrees):</label>
+        <input name="AngleBox" type="text" value="0" id="AngleBox" style="width:147px;" class="form-control mb-2 mr-sm-2"/>
+        <input type="submit" class="btn btn-primary mb-2 mr-sm-2" name="AngleButton" value="Rotate" id="AngleButton" onclick="BtnRotateClick()" />
+
+    </div>
+</p>
+
+<div class="desc">
+    <hr />
+    <p>
+        This sample shows how to provide the on-line user the ability to
+        control the angle of rotation in which the map layers are presented.
+    </p>
+    <hr />
+</div>

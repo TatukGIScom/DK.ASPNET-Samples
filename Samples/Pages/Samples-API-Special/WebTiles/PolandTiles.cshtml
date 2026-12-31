@@ -1,0 +1,57 @@
+﻿@page
+@model Samples.Pages.Samples_API_Special.WebTiles.PolandTilesModel
+@{
+    ViewData["Title"] = "Poland tiles";
+}
+
+<h1>Poland tile server</h1>
+<h2 class="comment"><a href="../WebTiles">WebTiles</a></h2>
+<br />
+
+Tiles of the tile service of the library (Leaflet, OpenLayers, MapLibre):
+<br>
+<ul>
+    <li>
+        z/x/y tiles, rows from the top; @@2x for 512 x 512 tiles:<br>
+        <code>@Model.TilesUrl/{z}/{x}/{y}.<i>[png|jpg|webp]</i></code>,
+        <code>@Model.TilesUrl/{z}/{x}/{y}@@2x.png</code>
+    </li>
+    <li>
+        TileJSON of the map:<br>
+        <code>@Model.TilesUrl</code>
+    </li>
+</ul>
+The same tiles at the addresses of this page:
+<br>
+<ul>
+    <li>
+        z/x/y tiles (Leaflet, OpenLayers, rows from the top):<br>
+        <code>@Model.ServerUrl?mode=tms&amp;tile=level/col/row.<i>[png|jpg]</i></code>
+    </li>
+    <li>
+        Google order (rows from the bottom):<br>
+        <code>@Model.ServerUrl?mode=google&amp;tile=level-col-row.<i>[png|jpg]</i></code>
+    </li>
+    <li>
+        Bing quadkeys:<br>
+        <code>@Model.ServerUrl?mode=bing&amp;tile=quadkey.<i>[png|jpg]</i></code>
+    </li>
+    <li>
+        Leaflet:<br>
+        <code>L.tileLayer('@Model.ServerUrl?mode=tms&amp;tile={z}/{x}/{y}.png').addTo(map);</code>
+    </li>
+    <li>
+        TatukGIS Editor/Viewer: "Poland_Tiles.ttkwp"<br>
+        <code>
+            [TatukGIS Layer]<br>
+            Storage=WEBTILES<br>
+            Type=TMS<br>
+            TilesOrder=DOWNRIGHT<br>
+            Name=Poland<br>
+            Caption=Poland Tiles<br>
+            Url1=@Model.ServerUrl?mode=tms&amp;tile=<br>
+            EndLevel=11<br>
+            Format=png
+        </code>
+    </li>
+</ul>

@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<!-- Elements sample client: a plain HTML page, served as a static file, with the maps "poland" and "poland-water" of
+     the application (Startup: AddGisElements). The module DK_Blazor.min.js defines the elements and loads the
+     scripts of the library; each tatukgis-viewer asks the server for its viewer (api/tatukgis/mount) in the session
+     of the browser, and its legend, scale and north arrow name it by its id. The page writes no script of the map:
+     the buttons name the viewer in data-gis-for, as the tag helper gis-command writes them. -->
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Elements: Poland in a plain HTML page</title>
+    <style>
+        body { font-family: Segoe UI, DejaVu Sans, Arial, sans-serif; margin: 1rem; }
+        .row { display: flex; flex-wrap: wrap; gap: 1rem; align-items: flex-start; margin-bottom: 1rem; }
+        tatukgis-viewer { width: 560px; height: 400px; border: 1px solid #999999; }
+        #map2 { width: 400px; height: 250px; }
+    </style>
+    <!-- relative to this page, so it works under any application path -->
+    <script type="module" src="../TatukGIS.NDK.ASPNET/DK_Blazor.min.js"></script>
+</head>
+<body>
+    <h1>Poland in a plain HTML page</h1>
+    <p><a href="../">All Samples</a></p>
+
+    <div class="row">
+        <button type="button" data-gis-command="FullExtent" data-gis-for="map1">Full extent</button>
+        <button type="button" data-gis-command="ZoomIn" data-gis-for="map1">Zoom in</button>
+        <button type="button" data-gis-command="ZoomOut" data-gis-for="map1">Zoom out</button>
+    </div>
+
+    <div class="row">
+        <div>
+            <tatukgis-viewer id="map1" map="poland"></tatukgis-viewer>
+            <tatukgis-scale for="map1" style="width:200px;height:30px"></tatukgis-scale>
+            <tatukgis-north-arrow for="map1"></tatukgis-north-arrow>
+        </div>
+        <tatukgis-legend for="map1" style="width:200px;height:400px"></tatukgis-legend>
+    </div>
+
+    <div class="row">
+        <tatukgis-viewer id="map2" map="poland-water"></tatukgis-viewer>
+        <tatukgis-legend for="map2" style="width:200px;height:250px"></tatukgis-legend>
+    </div>
+</body>
+</html>

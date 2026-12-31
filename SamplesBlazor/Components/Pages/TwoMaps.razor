@@ -1,0 +1,39 @@
+﻿@page "/two-maps"
+@rendermode InteractiveServer
+
+<PageTitle>Two maps - TatukGIS DK for Blazor</PageTitle>
+
+<h1>Two maps</h1>
+<p class="about">
+    Two maps of one page, each with its own viewer and name. The button gives the right map the view of the left
+    one: a value set by the page moves the map. Leaving the page releases both viewers on the server.
+</p>
+
+<div class="toolbar">
+    <button id="copy-view" disabled="@(!left.HasValue)" @onclick="() => right = left">Show the view of the left map on the right</button>
+</div>
+
+<div class="two">
+    <TGIS_ViewerBlazor Name="GIS1" Height="360px" class="map" Mode="TGIS_ViewerMode.Drag" @bind-Extent="left"
+                       OnLoad="OpenProject" />
+    <TGIS_ViewerBlazor Name="GIS2" Height="360px" class="map" Mode="TGIS_ViewerMode.Drag" @bind-Extent="right"
+                       OnLoad="OpenProject" />
+</div>
+
+<dl class="status">
+    <dt>Left</dt>
+    <dd id="left">@Text(left)</dd>
+    <dt>Right</dt>
+    <dd id="right">@Text(right)</dd>
+</dl>
+
+@code {
+    private TGIS_Extent? left;
+    private TGIS_Extent? right;
+
+    private static string Text(TGIS_Extent? _e) => _e.HasValue
+        ? $"{_e.Value.XMin:F4}, {_e.Value.YMin:F4} - {_e.Value.XMax:F4}, {_e.Value.YMax:F4}"
+        : "";
+
+    private static void OpenProject(TGIS_ViewerWeb _viewer) => _viewer.Open(SampleData.Poland);
+}

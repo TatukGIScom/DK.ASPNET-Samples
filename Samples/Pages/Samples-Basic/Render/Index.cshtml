@@ -1,0 +1,65 @@
+﻿@page
+@using TatukGIS.NDK.ASPNET.Controllers
+@model Samples.Pages.Samples_Basic.Render.IndexModel
+@{
+    ViewData["Title"] = "Home page";
+}
+
+<script type="text/javascript">
+    function GIS_FullExtent_Click() {
+        GIS.SendGisCommand("FullExtent");
+    }
+    function GIS_ZoomIn_Click() {
+        GIS.SendGisCommand("ZoomIn");
+    }
+    function GIS_ZoomOut_Click() {
+        GIS.SendGisCommand("ZoomOut");
+    }
+    function GIS_Print_Click() {
+        GIS.SendToHandler("?handler=Print", { gis_id: GIS.Id }, fixUrl);
+    }
+
+    function fixUrl() {
+        $("#Pdf").attr("href", $("#PdfUrl").val());
+        $("#Pdf").show();
+    }
+</script>
+
+<h1>Rendering of districts</h1>
+<h2 class="comment"><a href="../Samples-Basic">Simple Samples</a></h2>
+<br />
+
+<table cellspacing="0" cellpadding="0" border="0">
+    <tbody>
+        <tr>
+            <td>
+                <div id="UpdatePanel1" class="form-group mb-2 mr-sm-2">
+                    <img id="GIS_FullExtent" onclick="GIS_FullExtent_Click()" src="~/Images/fullextent.gif" />
+                    <img id="GIS_ZoomIn" onclick="GIS_ZoomIn_Click()" src="~/Images/zoomin.gif" />
+                    <img id="GIS_ZoomOut" onclick="GIS_ZoomOut_Click()" src="~/Images/zoomout.gif" />
+                    <img id="GIS_Print" onclick="GIS_Print_Click()" src="~/Images/print.gif" />
+                </div>
+            </td>
+        </tr>
+        <tr>
+            <td>
+                <gis-viewer-web id="@Model.GIS.Id" height="320px" width="480px" image-format="Png" border-style="solid" border-color="#999999" border-width="1px">
+                </gis-viewer-web>
+                <gis-legend-web id="@Model.GIS_Legend.Id" height="320px" width="180px" image-format="Png" border-style="solid" border-color="#999999" border-width="1px">
+                </gis-legend-web>
+            </td>
+        </tr>
+    </tbody>
+</table>
+
+<a id="Pdf" href="" target="new" style="display:none">View PDF</a>
+<input type="hidden" id="PdfUrl" value="" />
+
+<div class="desc">
+    <hr />
+    <p>
+        This shows the creation of a sophisticated presentation from simple
+        vector data. It also shows how to print to PDF using print templates.
+    </p>
+    <hr />
+</div>

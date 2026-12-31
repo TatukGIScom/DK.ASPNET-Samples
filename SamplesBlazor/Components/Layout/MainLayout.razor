@@ -1,0 +1,21 @@
+﻿@inherits LayoutComponentBase
+
+<header class="top">
+    <span class="brand">TatukGIS DK for ASP.NET Core - Blazor</span>
+    <nav>
+        <NavLink href="" Match="NavLinkMatch.All" id="nav-map">Map</NavLink>
+        <NavLink href="two-maps" id="nav-two-maps">Two maps</NavLink>
+        <NavLink href="edit" id="nav-edit">Edit</NavLink>
+        <NavLink href="static-map" id="nav-static-map">Static map</NavLink>
+    </nav>
+</header>
+
+<main>
+    @Body
+</main>
+
+<div id="blazor-error-ui" data-nosnippet>
+    An unhandled error has occurred.
+    <a href="." class="reload">Reload</a>
+    <span class="dismiss">🗙</span>
+</div>

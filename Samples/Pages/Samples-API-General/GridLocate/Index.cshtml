@@ -1,0 +1,88 @@
+﻿@page
+@using TatukGIS.NDK.ASPNET.Controllers
+@model Samples.Pages.Samples_API_General.GridLocate.IndexModel
+@{
+    ViewData["Title"] = "Home page";
+}
+
+<script type="text/javascript">
+    function GIS_FullExtent_Click() {
+        GIS.SendGisCommand("FullExtent");
+    }
+    function GIS_ZoomIn_Click() {
+        GIS.SendGisCommand("ZoomIn");
+    }
+    function GIS_ZoomOut_Click() {
+        GIS.SendGisCommand("ZoomOut");
+    }
+
+    function GIS_Load() {
+        GIS.OnAfterSelect = (idGis) => {
+            $("#tdColorCell").css("background-color", $("#ColorCell").html());
+        }; 
+    }
+   
+</script>
+
+<h1>Grid Locate</h1>
+<h2 class="comment"><a href="../Samples-API-General">General API samples</a></h2>
+<br />
+
+<table cellspacing="0" cellpadding="0" border="0">
+    <tbody>
+        <tr>
+            <td>
+                <div id="UpdatePanel1" class="form-group mb-2 mr-sm-2">
+                    <img id="GIS_FullExtent" onclick="GIS_FullExtent_Click()" src="~/Images/fullextent.gif" />
+                    <img id="GIS_ZoomIn" onclick="GIS_ZoomIn_Click()" src="~/Images/zoomin.gif" />
+                    <img id="GIS_ZoomOut" onclick="GIS_ZoomOut_Click()" src="~/Images/zoomout.gif" />
+                </div>
+            </td>
+        </tr>
+        <tr>
+            <td>
+                <gis-viewer-web id="@Model.GIS.Id" height="320px" width="480px" image-format="Png" border-style="solid" border-color="#999999" border-width="1px" on-load="GIS_Load()">
+                </gis-viewer-web>
+            </td>
+        </tr>
+    </tbody>
+</table>
+
+
+<div id="UpdatePanel2">
+
+    <p>
+        Click on the map:
+    </p>
+    <table id="Table1" style="border-color:#999999;border-width:1px;border-style:solid;">
+        <tr>
+            <td id="tdColorCell" align="center" style="background-color:White;">
+                <label id="ColorCell"></label>
+            </td>
+        </tr>
+        <tr>
+            <td align="center" style="background-color:White;font-weight:bold;width:474px;">
+
+                <label id="RGBCell">RGB :</label>
+            </td>
+        </tr>
+        <tr>
+            <td align="center" style="background-color:White;font-weight:bold;width:474px;">
+                <label id="HeightCell">HEIGHT :</label>
+            </td>
+        </tr>
+    </table>
+
+</div>
+
+
+<div class="desc">
+    <hr />
+    <p>
+        This sample demonstrates how to use the Locate Function on an TGIS_LayerPixel
+        layer to get information about the color and height of the selected pixel.
+        This sample opens a ttkgp project file containing a BT (Binary Terrain)
+        format (DTM) Digital Terrain Model file.
+    </p>
+    <hr />
+</div>

@@ -1,0 +1,158 @@
+﻿@page
+@{
+    ViewData["Title"] = "Leaflet hybrid";
+    ViewData["LeafletCSS"] = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.css";
+    ViewData["LeafletCSSIntegrity"] = "sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="; // SRI: the browser refuses a changed file
+}
+
+<h1>Leaflet navigation with a DK map</h1>
+<h2 class="comment"><a href="../Samples-API-Special">Special API samples</a></h2>
+<p class="comment">
+    Leaflet moves and zooms the map (drag, wheel, pinch, keys) over its tiles of OpenStreetMap. The map of Poland is
+    drawn by the DK on the server for each view of Leaflet and shown as a Leaflet layer (wwwroot/js/L.TatukGIS.js).
+    Turn its layers on and off in the legend, click the map to ask the DK what is there (the shape is drawn by
+    Leaflet), and show the towns of the DK layer as Leaflet markers in the layer control.
+</p>
+
+<div class="hybrid">
+    <div id="lmap" class="hybrid-map"></div>
+    <gis-legend-web id="GIS_Legend" for="GIS" html="true" width="220px" height="480px"
+                    border-style="solid" border-color="#999999" border-width="1px">
+    </gis-legend-web>
+</div>
+<div class="hybrid-tools">
+    <label>DK map opacity <input id="rngOpacity" type="range" min="0" max="100" value="85" /></label>
+    <button id="btnClear" type="button">Clear the shapes</button>
+    <span id="Status"></span>
+</div>
+
+@* the viewer: out of sight, the size of the Leaflet map; the Leaflet layer shows its map *@
+<div class="hybrid-viewer" aria-hidden="true">
+    <gis-viewer-web id="GIS" width="720px" height="480px" image-format="Png" hidpi="true" back-color="Transparent"
+                    project="~/App_Data/Poland/DCW/poland.ttkgp" handler="leaflet-hybrid" release-on-leave="true">
+    </gis-viewer-web>
+</div>
+
+<div class="desc">
+    <hr />
+    <p>This sample shows:</p>
+    <ul>
+        <li>
+            Leaflet as the map control of the page: its navigation, its tiles and its layer control. The map of the
+            DK is a Leaflet layer (L.tatukGISLayer(GIS)): after each move of Leaflet it asks the viewer for the view
+            of Leaflet (command VisibleExtent) and shows the image of the answer as a Leaflet image overlay, which
+            Leaflet moves and scales with the map, also during the animation of a wheel zoom.
+        </li>
+        <li>
+            the viewer of the session out of sight, in Web Mercator with a transparent background
+            (App_Code/LeafletHybridSampleHandler.cs, OnLoad): its legend (html="true") turns its layers on and off,
+            and each answer of the viewer shows its image in Leaflet
+        </li>
+        <li>
+            DK server code called from the page with GIS.Invoke: "identify" locates the shape at a click
+            (Viewer.Locate) and answers its attributes and its geometry in WGS84 as GeoJSON (CreateCopyCS,
+            ExportToJSON), drawn by Leaflet; "towns" answers the towns of the city layer (Loop with a SQL query),
+            shown as Leaflet markers
+        </li>
+        <li>
+            other ways: in the sample Leaflet the viewer leads and Leaflet shows its tiles under the map (it follows
+            the drag and the wheel at once); in the sample Leaflet extra the image of the viewer is drawn in a canvas
+            layer of Leaflet
+        </li>
+    </ul>
+    <hr />
+</div>
+
+<style>
+    .hybrid { display: flex; gap: 8px; align-items: flex-start; }
+    .hybrid-map { width: 720px; height: 480px; box-sizing: content-box; border: 1px solid #999999; }
+    .hybrid-tools { display: flex; gap: 1rem; align-items: center; margin-top: 0.5rem; }
+    .hybrid-viewer { position: absolute; left: -10000px; top: 0; width: 720px; height: 480px; overflow: hidden; }
+    .hybrid-popup table { font-size: 12px; border-collapse: collapse; }
+    .hybrid-popup td { padding: 0 6px 0 0; vertical-align: top; }
+</style>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+        integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<script src="~/js/L.TatukGIS.js" asp-append-version="true"></script>
+<script>
+    // the Leaflet map, its layers and the layer of the DK map (global: the page and its tests use them)
+    var lmap = L.map("lmap").fitBounds([[49.0, 14.1], [54.9, 24.2]]);
+    var osm = L.tileLayer("https://tilesrv{s}-services.tatukgis.com/osm/{z}/{x}/{y}.png?key=ab81ee948730", {
+        attribution: "&copy; OpenStreetMap contributors, CC-BY-SA.", maxZoom: 19, subdomains: [1, 2, 3, 4]
+    }).addTo(lmap);
+    var dkLayer = L.tatukGISLayer(GIS, { opacity: 0.85 }).addTo(lmap);
+    var shapes = L.featureGroup().addTo(lmap);
+    var towns = L.layerGroup();
+    L.control.layers(
+        { "OpenStreetMap": osm, "No base map": L.layerGroup() },
+        { "DK map (server)": dkLayer, "Towns of the DK layer (Leaflet markers)": towns, "Shapes found (Leaflet)": shapes }
+    ).addTo(lmap);
+    L.control.scale().addTo(lmap);
+
+    const status = document.getElementById("Status");
+    const proj = L.Projection.SphericalMercator;
+
+    document.getElementById("rngOpacity").addEventListener("input", function (e) {
+        dkLayer.setOpacity(e.target.value / 100);
+    });
+    document.getElementById("btnClear").addEventListener("click", function () {
+        shapes.clearLayers();
+        lmap.closePopup();
+    });
+
+    // a click: the DK finds the shape there (6 pixels around the point); Leaflet draws it and shows its attributes
+    lmap.on("click", function (e) {
+        const point = proj.project(e.latlng);
+        const bounds = lmap.getBounds();
+        const metersPerPixel = (proj.project(bounds.getNorthEast()).x - proj.project(bounds.getSouthWest()).x) /
+                               lmap.getSize().x;
+        status.textContent = "Asking the DK...";
+        GIS.Invoke("identify", { x: point.x, y: point.y, tolerance: 6 * metersPerPixel }).then(function (r) {
+            if (!r || r.error || !r.found) {
+                status.textContent = r && r.error ? r.error : "No shape here.";
+                return;
+            }
+            status.textContent = r.layer + ", shape " + r.uid;
+            L.geoJSON(r.geometry, {
+                style: { color: "#d7263d", weight: 3, fillOpacity: 0.15 },
+                pointToLayer: function (_feature, _latlng) {
+                    return L.circleMarker(_latlng, { radius: 7, color: "#d7263d", weight: 3 });
+                }
+            }).addTo(shapes);
+            lmap.openPopup(popupOf(r), e.latlng);
+        }).catch(function (err) {
+            status.textContent = "The request failed: " + err;
+        });
+    });
+
+    // the attributes of a shape in a table (text, never markup of the data)
+    function popupOf(_result) {
+        const div = document.createElement("div");
+        div.className = "hybrid-popup";
+        const title = document.createElement("b");
+        title.textContent = _result.layer;
+        div.appendChild(title);
+        const table = document.createElement("table");
+        _result.fields.forEach(function (_field) {
+            const tr = table.insertRow();
+            tr.insertCell().textContent = _field[0];
+            tr.insertCell().textContent = _field[1];
+        });
+        div.appendChild(table);
+        return div;
+    }
+
+    // the towns: asked for once, when the layer is turned on in the layer control
+    towns.on("add", function () {
+        if (towns.getLayers().length > 0)
+            return;
+        GIS.Invoke("towns").then(function (list) {
+            (list || []).forEach(function (t) {
+                L.circleMarker([t.lat, t.lng], { radius: 4, color: "#1b4f9c", weight: 1, fillOpacity: 0.8 })
+                    .bindTooltip(t.name).addTo(towns);
+            });
+            status.textContent = (list || []).length + " towns";
+        });
+    });
+</script>

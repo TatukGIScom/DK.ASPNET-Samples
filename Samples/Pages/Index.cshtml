@@ -1,0 +1,80 @@
+﻿@page
+@model IndexModel
+@{
+    ViewData["Title"] = "Home page";
+}
+
+<h1>Samples</h1>
+
+<h3>Download</h3>
+<ul>
+    <li>
+        All samples are also available for <a href="http://www.tatukgis.com/Landing/DK.ASPNET/DOWNLOAD/TRIAL" target="_top">download</a>
+        as a part of <i>TatukGIS Developer Kernel for ASP.NET</i>
+        (DK.ASPNET) Trial editions
+</ul>
+
+<h3>Basic Samples</h3>
+<ul>
+    <li><a href="@Url.Content("~/Samples-Basic")">List of samples</a> <p>Those samples demonstrate basic web publishing.</p>
+</ul>
+
+<h3>General API Samples</h3>
+<ul>
+    <li>
+        <a href="@Url.Content("~/Samples-API-General")">List of samples</a> <p>
+            Those samples demonstrate API with the same set of samples
+            as in other Developer Kernel editions. Samples code is highly similar to desktop versions of Developer Kernel.
+        </p>
+</ul>
+
+<h3>Special API Samples</h3>
+<ul>
+    <li><a href="@Url.Content("~/Samples-API-Special")">List of samples</a> <p>Those samples are specific to <i>Developer Kernel for ASP.NET</i></p>
+</ul>
+
+<h3>Hosting</h3>
+<ul>
+    <li>
+        <a href="@Url.Content("~/Samples-Hosting/Mvc")">A map in an MVC view</a> <p>
+            The tag helpers in the view of a controller; actions that answer JSON and move the map of the user.
+        </p>
+    <li>
+        <a href="@Url.Content("~/Samples-Hosting/Elements")">Maps with the custom elements in an MVC view</a> <p>
+            The elements <code>tatukgis-viewer</code>, <code>tatukgis-legend</code>, <code>tatukgis-scale</code> and
+            <code>tatukgis-north-arrow</code> without tag helpers: maps that the application added with
+            <code>AddGisElements</code>, by name.
+        </p>
+    <li>
+        <a href="@Url.Content("~/Elements/Poland.html")">Maps with the custom elements in a plain HTML page</a> <p>
+            The same elements in a static HTML file: no server code in the page.
+        </p>
+    <li>
+        Blazor: the <i>SamplesBlazor</i> project (a Blazor Web App) shows the Blazor components of the maps.
+    </li>
+</ul>
+
+<h3>Windows and Linux</h3>
+<ul>
+    <li>
+        The samples and the library run on .NET 8 and .NET 10, on Windows and on Linux. On Linux the maps are drawn
+        with SkiaSharp.
+    </li>
+    <li>
+        The <i>TatukGIS.DK.ASPNETCore</i> package does not bring the Linux native libraries. A Linux application adds
+        <code>SkiaSharp.NativeAssets.Linux</code> and <code>HarfBuzzSharp.NativeAssets.Linux</code>, in the versions of
+        the SkiaSharp and HarfBuzzSharp packages it gets (<code>dotnet list package --include-transitive</code> shows
+        them). This project references both.
+    </li>
+    <li>
+        <code>SkiaSharp.NativeAssets.Linux</code> needs fontconfig and at least one font. On Debian or Ubuntu:
+        <code>apt-get install libfontconfig1 fonts-dejavu-core</code>, plus the fonts your projects use. Without
+        them every map shows "no renderer". The <code>Dockerfile</code> of this project builds such an image.
+        (<code>SkiaSharp.NativeAssets.Linux.NoDependencies</code> does not need fontconfig, but it does not find
+        the system fonts by name.)
+    </li>
+    <li>
+        Printing to PDF (the Render sample) works on Windows and Linux. The PDF embeds the TrueType fonts of the
+        system (on Linux from <code>/usr/share/fonts</code>: the fonts above are enough).
+    </li>
+</ul>

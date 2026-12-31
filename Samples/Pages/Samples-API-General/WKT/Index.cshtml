@@ -1,0 +1,81 @@
+﻿@page
+@using TatukGIS.NDK.ASPNET.Controllers
+@model Samples.Pages.Samples_API_General.WKT.IndexModel
+@{
+    ViewData["Title"] = "Home page";
+}
+
+<script type="text/javascript">
+    function GIS_FullExtent_Click() {
+        GIS.SendGisCommand("FullExtent");
+    }
+    function GIS_ZoomIn_Click() {
+        GIS.SendGisCommand("ZoomIn");
+    }
+    function GIS_ZoomOut_Click() {
+        GIS.SendGisCommand("ZoomOut");
+    }
+
+    function submitChanges(value) {
+        GIS.SendToHandler("?handler=WKT", { gis_id: GIS.Id, wkt: value });
+    }
+</script>
+
+<h1>WKT Geometry</h1>
+<h2 class="comment"><a href="../Samples-API-General">General API samples</a></h2>
+<br />
+
+<table style="width: 237px; height: 204px" cellspacing="0" cellpadding="0" border="0">
+    <tbody>
+        <tr>
+            <td>
+                <div id="UpdatePanel1" class="form-group mb-2 mr-sm-2">
+                    <img id="GIS_FullExtent" onclick="GIS_FullExtent_Click()" src="~/Images/fullextent.gif" />
+                    <img id="GIS_ZoomIn" onclick="GIS_ZoomIn_Click()" src="~/Images/zoomin.gif" />
+                    <img id="GIS_ZoomOut" onclick="GIS_ZoomOut_Click()" src="~/Images/zoomout.gif" />
+                </div>
+            </td>
+        </tr>
+        <tr>
+            <td>
+                <gis-viewer-web id="@Model.GIS.Id" height="320px" width="480px" image-format="Png" border-style="solid" border-color="#999999" border-width="1px">
+                </gis-viewer-web>
+            </td>
+        </tr>
+    </tbody>
+</table>
+
+<p>
+    <div id="UpdatePanel2">
+
+        <span id="Label1" class="bold">Use list to change WKT type: </span>
+        <select name="list_ShapeType" onchange="submitChanges(this.value)" id="list_ShapeType">
+            <option value="1">POINT</option>
+            <option value="2">MULTIPOINT</option>
+            <option value="3">LINESTRING</option>
+            <option value="4">MULTILINESTRING</option>
+            <option selected="selected" value="5">POLYGON</option>
+        </select>
+
+    </div>
+</p>
+
+<div class="desc">
+    <hr />
+    <p>
+        This sample, created using the TatukGIS Developer Kernel for ASP.NET, demonstrates
+        how to do the following:
+    </p>
+    <ul>
+        <li>
+            build geometry from WKT
+        </li>
+        <li>
+            use GisCreateShapeFromWKT method
+        </li>
+        <li>
+            use POINT(), MULTIPOINT(), LINESTRING(), MULTILINESTRING(), and POLYGON()
+        </li>
+    </ul>
+    <hr />
+</div>

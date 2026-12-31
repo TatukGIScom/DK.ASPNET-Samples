@@ -1,0 +1,87 @@
+﻿@page
+@using TatukGIS.NDK.ASPNET.Controllers
+@model Samples.Pages.Samples_Basic.DCW.IndexModel
+@{
+    ViewData["Title"] = "Home page";
+}
+
+<script type="text/javascript">
+    function GIS_FullExtent_Click() {
+        GIS.SendGisCommand("FullExtent");
+    }
+    function GIS_ZoomIn_Click() {
+        GIS.SendGisCommand("ZoomIn");
+    }
+    function GIS_ZoomOut_Click() {
+        GIS.SendGisCommand("ZoomOut");
+    }
+
+    function submitChanges(_name) {
+        GIS.SendToHandler("?handler=UpdateCity", { gis_id: GIS.Id, name: _name });
+    }
+</script>
+
+<h1>Florida (from DCW data) - Locate a City</h1>
+<h2 class="comment"><a href="../Samples-Basic">Simple Samples</a></h2>
+<br />
+
+<table style="width: 237px; height: 204px" cellspacing="0" cellpadding="0" border="0">
+    <tbody>
+        <tr>
+            <td>
+                <div id="UpdatePanel1" class="form-group mb-2 mr-sm-2">
+                    <img id="GIS_FullExtent" onclick="GIS_FullExtent_Click()" src="~/Images/fullextent.gif" />
+                    <img id="GIS_ZoomIn" onclick="GIS_ZoomIn_Click()" src="~/Images/zoomin.gif" />
+                    <img id="GIS_ZoomOut" onclick="GIS_ZoomOut_Click()" src="~/Images/zoomout.gif" />
+                </div>
+            </td>
+        </tr>
+        <tr>
+            <td>
+                <gis-viewer-web id="@Model.GIS.Id" height="320px" width="480px" image-format="Png" border-style="solid" border-color="#999999" border-width="1px">
+                </gis-viewer-web>
+            </td>
+        </tr>
+    </tbody>
+</table>
+
+    <p class="comment">
+        <div id="UpdatePanel2">
+            <table ID="Table1" style="background-color:#E9E9E9;width:383px;">
+                <tbody>
+                    <tr>
+                        <td>
+                            <span id="Label1" class="bold" style="font-weight:bold;">Choose City</span>
+                        </td>
+                        <td>
+                            <select id="DropDownListCities" asp-for="@Model.SelectedCity" asp-items="@Model.Cities" onchange="submitChanges(this.value)" style="width:200px;">
+                            </select>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+
+        </div>
+    </p>
+
+    <div class="desc">
+        <hr />
+        <p>
+            This sample shows how to build project files to present selected data with a dependence
+            on scale. Zoom in a little and select any city from the "Choose City" drop down list.
+            The map view will move to highlight the area centered on that city, with no change
+            in the map scale.
+        </p>
+        <p>
+            This sample is created using a TIFF format raster image and a vector map layer held
+            in a SQL database. The SQLLayers function provides for the storage of all the vector
+            geometry in a single SQL database file.
+        </p>
+        <p>
+            The list of cities presented in the sample is built from the table "dcw1pppoint_FEA"
+            from the SQLLayer stored in dcw_data.mdb. The list is dynamically connected to
+            the vector data. Any changes made to the vector data are reflected to the list of
+            cities.
+        </p>
+        <hr />
+    </div>

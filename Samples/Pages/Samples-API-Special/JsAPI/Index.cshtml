@@ -1,0 +1,638 @@
+﻿@page
+@model Samples.Pages.Samples_API_Special.JsAPI.IndexModel
+@{
+    ViewData["Title"] = "Javascript API";
+}
+
+<script type="text/javascript">
+    function GIS_FullExtent_Click() {
+        GIS.SendGisCommand("FullExtent");
+    }
+    function GIS_ZoomIn_Click() {
+        GIS.SendGisCommand("ZoomIn");
+    }
+    function GIS_ZoomOut_Click() {
+        GIS.SendGisCommand("ZoomOut");
+    }
+
+    // Viewer lifetime on the server. The server releases a viewer that is not used for its idle time (6 minutes in
+    // these samples, see Startup.cs) and when the page is left (the release-on-leave attribute of the map tag).
+    // The idle counter below shows the time since the last request of the map.
+    var idleTimer;
+
+    function IdleCounter() {
+        const start = Date.now();
+        if (idleTimer)
+            clearInterval(idleTimer);
+
+        idleTimer = setInterval(function () {
+            const seconds = Math.floor((Date.now() - start) / 1000);
+            document.getElementById("idle").textContent = 'Idle: ' + Math.floor(seconds / 60) + "m " + (seconds % 60) + "s";
+        }, 1000);
+    }
+
+    // one heartbeat: true while the server has the viewer of this page
+    function SendHeartbeat() {
+        document.getElementById("beat").textContent = '';
+        GIS.SendHeartbeat().then((alive) => {
+            document.getElementById("beat").textContent = alive ? '♥ the server has the viewer' : 'the viewer is gone: reload the page';
+        }).catch(() => {
+            document.getElementById("beat").textContent = 'no answer';
+        });
+    }
+
+    // a heartbeat every 10 seconds keeps the viewer of an idle page on the server; when the server no longer has
+    // the viewer, the page reloads (the default of StartHeartbeat)
+    function EnableHeartbeat(_on) {
+        if (_on)
+            GIS.StartHeartbeat(10000);
+        else
+            GIS.StopHeartbeat();
+    }
+
+    function GIS_Load(gis) {
+        gis.OnMouseMove = doMouseMove;
+        gis.OnMeasure = doOnMeasure;
+        doEndRequest();
+    }
+
+    function doEndRequest() {
+        GIS.CallRestFunction("gisProperty", GIS.Id, 'ScaleAsText').then(
+            res => {
+                lblScale.innerHTML = "&nbsp;&nbsp;Scale " + res;
+            }
+        )
+    }
+
+    // mouse event
+    function doMouseMove(pt) {
+        var map = GIS.ScreenToMap(pt);
+        var zoom = GIS.Zoom();
+
+        lblStatus.innerHTML =
+            "[X : " + map.X.toFixed(2) + "&nbsp;&nbsp;Y : " + map.Y.toFixed(2) + "]" + "      Zoom : " + zoom.toFixed(4);
+    }
+
+    // measure a line
+    function doMeasureLine(gis) {
+        gis.Editor.EndEdit();
+        gis.Mode = TGIS_ViewerMode.MeasureLine;
+        doAfterActive(gis);
+    }
+
+    // measure a polygon
+    function doMeasurePolygon(gis) {
+        gis.Editor.EndEdit();
+        gis.Mode = TGIS_ViewerMode.MeasurePolygon;
+        doAfterActive(gis);
+    }
+
+    // measures of the shape of the editor (GIS.OnMeasure): in meters (geodesic in a map in WGS84 or Web Mercator,
+    // planar in the units of another projected system), with units (GIS.MeasureUnits); in the measure modes also
+    // while the mouse moves, with the point the next click adds (final is false)
+    function doOnMeasure(m, final) {
+        let slen = "";
+        if (m.Length > 0) {
+            slen = (m.Closed ? "Perimeter: " : "Distance: ") + m.LengthText;
+            if (!final)
+                slen += " (segment " + m.SegmentText + ")";
+        }
+        document.getElementById("taLength").textContent = slen;
+        document.getElementById("taArea").textContent = (m.Area > 0) ? "Area: " + m.AreaText : "";
+    }
+
+    // the polygon of the editor stays a rectangle: two clicks draw it, a corner moved moves the corners next to it
+    function doRectangle(gis, on) {
+        gis.Editor.SetConstraint(on ? "rectangle" : "none");
+    }
+
+    // units of the measure texts
+    function doUnits(gis, units) {
+        gis.MeasureUnits = units;
+        gis.Editor.RefreshShape();
+    }
+
+    function doNearest(gis) {
+        gis.EditorMode = TGIS_EditorMode.Nearest;
+    }
+
+    function doAfterActive(gis) {
+        gis.EditorMode = TGIS_EditorMode.AfterActivePoint;
+    }
+
+    function doModeEdit(gis) {
+        gis.Mode = TGIS_ViewerMode.Edit;
+    }
+
+    function doModeSelect(gis) {
+        gis.Mode = TGIS_ViewerMode.Select;
+    }
+
+    // create a shape
+    function doCreatePoint(gis) {
+        gis.Editor.CreateEmptyShape(TGIS_ShapeType.Point);
+        doModeEdit(gis);
+    }
+
+    // create a shape
+    function doCreateMultiPoint(gis) {
+        gis.Editor.CreateEmptyShape(TGIS_ShapeType.MultiPoint);
+        doModeEdit(gis);
+    }
+
+    // create a shape
+    function doCreateLine(gis) {
+        gis.Editor.CreateEmptyShape(TGIS_ShapeType.Arc);
+        doModeEdit(gis);
+    }
+
+    // create a shape
+    function doCreatePolygon(gis) {
+        gis.Editor.CreateEmptyShape(TGIS_ShapeType.Polygon);
+        doModeEdit(gis);
+    }
+
+    // prepare adding a new part to edited shape
+    function doAddPart(gis) {
+        gis.Editor.AddPart();
+    }
+
+    // generate snap points for editing
+    function doAddSnap(gis) {
+        const shp = new TGIS_ShapeMultiPoint();
+        shp.AddPart();
+        for (let i = 0; i < 39; i++)
+            for (let j = 0; j < 30; j++)
+                shp.AddPoint(GisPoint(4030000 + i * 20000, 6075033 - j * 20000));
+        wkt = shp.ExportToWKT();
+        gis.Editor.SetSnapPoints(wkt);
+        gis.Editor.RefreshShape();
+    }
+
+    // end editing
+    function doEndEdit(gis) {
+        gis.Editor.EndEdit();
+        if (gis.Editor.CurrentShape) {
+            var lastWkt = gis.Editor.CurrentShape.ExportToWKT();
+            document.getElementById("shape_wkt").value = lastWkt;
+            document.getElementById("shape_id").value = gis.Editor.CurrentUid;
+        }
+        doModeSelect(gis);
+        gis.Draw();
+        gis.ResetWktFromServerSite();
+    }
+
+    // end iditing and create a new layer with shape
+    function doEndEdit2(gis) {
+        gis.Editor.EndEdit();
+        if (gis.Editor.CurrentShape) {
+            var lastWkt = gis.Editor.CurrentShape.ExportToWKT();
+            document.getElementById("shape_wkt").value = lastWkt;
+            document.getElementById("shape_id").value = gis.Editor.CurrentUid;
+            let lv = GIS.Get("route");
+            if (!lv) {
+                lv = new TGIS_LayerVector();
+                lv.Name = "route";
+                lv.Params.Area.StrokeStyle = "blue";
+                lv.Params.Area.FillStyle = "#005CFFB6";
+                lv.Params.Area.LineWidth = 1;
+                lv.Params.Marker.StrokeStyle = "#12EF9A";
+                lv.Params.Marker.FillStyle = "#FFFF6200";
+                lv.Params.Marker.Size = 5;
+                lv.Params.Line.StrokeStyle = "#16800C";
+                lv.Params.Line.LineWidth = 2;
+                lv.Params.Label.Field = "GIS_UID";
+                lv.OnPaintShape = doPaintShape;
+
+                GIS.Add(lv);
+            }
+            lv.AddShape(TGIS_GeometryFactory.CreateFromWKT(lastWkt));
+        }
+        doModeSelect(gis);
+        GIS.Draw();
+    }
+
+    // paint shape event called for each shape
+    function doPaintShape(layer, shp, rdr) {
+        //if (shp.Uid === 1)
+        //    shp.Params.Area.FillStyle = "red";
+        rdr.DrawShape(shp);
+    }
+
+    // attach and detatch select event for local data
+    function attachSelect(gis, val) {
+        if (val)
+            gis.OnSelect = (gis, ptg) => {
+                LocateShape(gis, ptg);
+            }
+        else
+            gis.OnSelect = undefined;
+    }
+
+    // draw layers and shapes with different styling on canvas
+    function buildCanvasLayers(gis) {
+        gis.Close();
+        let lv = new TGIS_LayerVector();
+        lv.Name = "route";
+        gis.Add(lv);
+
+        lv.Params.Area.StrokeStyle = "blue";
+        lv.Params.Area.FillStyle = "#FF0000";
+        lv.Params.Area.ShadowColor = "black";
+        lv.Params.Area.ShadowBlur = 20;
+        lv.Params.Line.ShadowColor = "black";
+        lv.Params.Line.ShadowBlur = 20;
+        lv.Params.Area.LineCap = "round";
+        lv.Params.Area.LineJoin = "round";
+        lv.Params.Area.LineWidth = 2;
+        lv.Params.Label.Field = "GIS_UID";
+
+        let shp = TGIS_GeometryFactory.CreateFromWKT('POLYGON((4108411.84111842 5931985.84065191,4607125.52032895 5914007.13434809,4314776.12217105 5735783.43707536,4108411.84111842 5931985.84065191))');
+        shp = lv.AddShape(shp);
+        shp.Params.Area.LineDash = [5, 2];
+        var gradient = GIS.Renderer.CreateLinearGradient(100, 0, 700, 0);
+        gradient.addColorStop(0, 'red');
+        gradient.addColorStop(1 / 6, 'orange');
+        gradient.addColorStop(2 / 6, 'yellow');
+        gradient.addColorStop(3 / 6, 'green');
+        gradient.addColorStop(4 / 6, 'blue');
+        gradient.addColorStop(5 / 6, 'indigo');
+        gradient.addColorStop(1, 'violet');
+        shp.Params.Area.FillStyle = gradient;
+        shp.Params.Label.Field = "GIS_UID";
+        shp.Params.Label.FillStyle = "red";
+
+        shp = TGIS_GeometryFactory.CreateFromWKT('POLYGON((4587526.43821918 5661550.41034144,4566426.77626076 5536515.37651379,4270250.03988152 5493534.58363554,4216328.68154335 5675616.85164705,4587526.43821918 5661550.41034144))');
+        shp = lv.AddShape(shp);
+        shp.Params.Area.FillStyle = "#FF00008F";
+
+        shp = TGIS_GeometryFactory.CreateFromWKT('POLYGON((4457042.40683612 5966379.88749402 0 0, 4447662.21224282 5804571.53075957 0 0, 4596181.9599701 5790501.23886962 0 0, 4588365.13114234 5960908.10731459 0 0, 4457042.40683612 5966379.88749402 0 0), (4492999.81944378 5909317.03705144 0 0, 4490654.77079546 5840528.94336723 0 0, 4547717.62123804 5838183.8947189 0 0, 4543027.52394139 5903845.25687201 0 0, 4492999.81944378 5909317.03705144 0 0))');
+        shp = lv.AddShape(shp);
+        shp.Params.Area.ShadowBlur = 0;
+
+        shp = TGIS_GeometryFactory.CreateFromWKT('MULTILINESTRING((4391381.04468301 5728748.29113038 0 0, 4478929.52755383 5724839.87671651 0 0), (4522703.76898923 5721713.14518541 0 0, 4615724.03203947 5712332.9505921 0 0))');
+        shp = lv.AddShape(shp);
+
+        shp.Params.Area.StrokeStyle = "red";
+        shp.Params.Area.FillStyle = "#FFFF0000";
+        shp.Params.Area.LineWidth = 4;
+        shp.Params.Label.Font = "12px Arial";
+        shp.Params.Label.TextAlign = "center";
+        shp.Params.Label.StrokeStyle = "white";
+        shp.Params.Label.FillStyle = "black";
+        shp.Params.Label.ShadowColor = "red";
+        shp.Params.Label.ShadowBlur = 4;
+        shp.Params.Label.Field = "GIS_UID";
+        let img3 = new Image();
+        img3.src = BasePath + "/Images/police.png";
+        img3.onload = () => {
+            var pat = GIS.Renderer.CreatePattern(img3, "repeat");
+            shp.Params.Area.FillStyle = pat;
+        };
+
+        shp = lv.CreateShape(TGIS_ShapeType.Point);
+        shp.AddPart();
+        shp.AddPoint(GisPoint(4387527, 5461051));
+        shp.Params.Marker.StrokeStyle = "green";
+        shp.Params.Marker.FillStyle = "red";
+        shp.Params.Marker.Symbol = "arrow";
+        shp.Params.Marker.Size = 20;
+        shp.Params.Label.Field = "GIS_UID";
+        shp.Params.Label.Angle = 45 * Math.PI / 180;
+        shp.Params.Marker.Angle = 45;
+
+        shp = lv.CreateShape(TGIS_ShapeType.Point);
+        shp.AddPart();
+        shp.AddPoint(GisPoint(4387527, 5351051));
+        shp.Params.Marker.StrokeStyle = "green";
+        shp.Params.Marker.FillStyle = "red";
+        shp.Params.Marker.Size = 30;
+        let img2 = new Image();
+        img2.src = BasePath + "/Images/car.svg";
+        img2.style.fill = "red";
+        shp.Params.Marker.Symbol = img2;
+        shp.Params.Marker.Angle = -135 * Math.PI / 180;
+        shp.Params.Label.Field = "GIS_UID";
+
+        shp = lv.CreateShape(TGIS_ShapeType.Arc);
+        shp.AddPart();
+        shp.AddPoint(GisPoint(4387527, 5461051));
+        shp.AddPoint(GisPoint(4387527, 5351051));
+        shp.Params.Line.StrokeStyle = "blue";
+        shp.Params.Line.LineWidth = 1;
+        shp.Params.Label.Field = "GIS_UID";
+
+        shp = lv.CreateShape(TGIS_ShapeType.Point);
+        shp.AddPart();
+        shp.AddPoint(GisPoint(4387527, 5961051));
+        shp.Params.Marker.StrokeStyle = "green";
+        shp.Params.Marker.FillStyle = "red";
+        shp.Params.Marker.Size = 30;
+        let img = new Image();
+        img.src = BasePath + "/Images/car.svg";
+        img.style.fill = "red";
+        shp.Params.Marker.Symbol = img;
+        shp.Params.Marker.Angle = 45 * Math.PI / 180;
+        shp.Params.Label.Field = "GIS_UID";
+
+        shp = lv.CreateShape(TGIS_ShapeType.Point);
+        shp.AddPart();
+        shp.AddPoint(GisPoint(4787527, 5961051));
+        shp.Params.Marker.FillStyle = "red";
+        shp.Params.Marker.Symbol = "cross";
+        shp.Params.Marker.Size = 30;
+        shp.Params.Marker.LineWidth = 4;
+        //shp.Params.Marker.Angle = 45 * Math.PI / 180;
+
+        shp = lv.CreateShape(TGIS_ShapeType.Point);
+        shp.AddPart();
+        shp.AddPoint(GisPoint(4787527, 6061051));
+        shp.Params.Marker.FillStyle = "#89E758";
+        shp.Params.Marker.Symbol = "star";
+        shp.Params.Marker.Size = 20;
+        shp.Params.Marker.LineWidth = 1;
+        shp.Params.Marker.StrokeStyle = "red";
+        //shp.Params.Marker.Angle = 45 * Math.PI / 180;
+
+        shp = lv.CreateShape(TGIS_ShapeType.MultiPoint);
+        shp.AddPart();
+        shp.AddPoint(GisPoint(4569527, 5761551.2));
+        shp.AddPoint(GisPoint(4567627.1, 5762551.2));
+        shp.AddPoint(GisPoint(4564577.2, 5763551.2));
+        shp.Params.Marker.StrokeStyle = "blue";
+        shp.Params.Marker.FillStyle = "Yellow";
+        shp.Params.Marker.MarkerStyle = "box";
+        shp.Params.Label.Field = "GIS_UID";
+        shp.Params.Label.StrokeStyle = "blue";
+        shp.Params.Label.FillStyle = "yellow";
+        shp.Params.Label.FillStyle = "black";
+
+        shp = lv.CreateShape(TGIS_ShapeType.Arc);
+        shp.AddPart();
+        shp.AddPoint(GisPoint(4047537, 5761554.2));
+        shp.AddPoint(GisPoint(4197628.1, 5773552.2));
+        shp.AddPoint(GisPoint(4277729.2, 5784553.2));
+        shp.Params.Line.StrokeStyle = "#5F3F30";
+        shp.Params.Line.LineWidth = 1;
+        shp.Params.Label.Field = "GIS_UID";
+
+        shp = lv.CreateShape(TGIS_ShapeType.Point);
+        shp.AddPart();
+        shp.AddPoint(GisPoint(4047537, 5761554.2));
+        shp.Params.Marker.StrokeStyle = "green";
+        shp.Params.Marker.FillStyle = "red";
+        shp.Params.Marker.Symbol = "triangle";
+        shp.Params.Marker.Size = 5;
+        shp.Params.Label.Field = "GIS_UID";
+        shp.Tag = { name: "Ala" };
+        shp.SetField("name", "Ala");
+
+        gis.Draw();
+    }
+
+    // test gis rest api functions
+    function TestRestFunctions() {
+        GIS.CallRestFunction("project", 4326, 3785, "{'type':'Point','coordinates':[18.54295,54.52299]}").then(res => console.log("project geom: " + res));
+        GIS.CallRestFunction("project", 4326, 3785, 18.54295, 54.52299).then(res => console.log("project ptg: (" + res[0] + ' ' + res[1] + ')'));
+        GIS.CallRestFunction("areaCS", 4326, '{"type":"Polygon","coordinates":[[[100.0,0.0],[101.0,0.0],[101.0,1.0],[100.0,1.0],[100.0,0.0]]]}').then(res => console.log("areaCS geom: " + res));
+        GIS.CallRestFunction("lengthCS", 4326, '{"type":"Polygon","coordinates":[[[100.0,0.0],[101.0,0.0],[101.0,1.0],[100.0,1.0],[100.0,0.0]]]}').then(res => console.log("lengthCS geom: " + res)).catch(err => console.log(err));
+        GIS.CallRestFunction("gisProperty", GIS.Id, 'ScaleAsText').then(res => console.log("ScaleAsText: " + res)).catch(err => console.log(err));
+        GIS.CallRestFunction("gisProperty", GIS.Id, 'VisibleExtent').then(res => console.log("VisibleExtent: ", JSON.parse(res))).catch(err => console.log(err));
+        GIS.CallRestFunction("gisProperty", GIS.Id, 'Zoom').then(res => console.log("Zoom: " + res)).catch(err => console.log(err));
+    }
+
+    // call a page handler twice and wait for both: the server works with a viewer one request at a time, so the
+    // second call waits for the first (about 2 s each)
+    function TestSendToHandlerWithPromiseAll() {
+        let calls = [
+            GIS.SendToHandler('?handler=SendCommand', { gis_id: GIS.Id }, () => console.log('sent 1')),
+            GIS.SendToHandler('?handler=SendCommand', { gis_id: GIS.Id }, () => console.log('sent 2'))
+        ];
+        Promise.all(calls).then(() => {
+            console.log('All Ajax calls done with success!')
+        }).catch((response) => {
+            console.log('All Ajax calls done: some failed!')
+        })
+    }
+
+    // locate a shape on local layers
+    function LocateShape(gis, pt) {
+        if (gis.Mode === TGIS_ViewerMode.Select) {
+            const prec = 10 / gis.Zoom();
+            let ptg = gis.ScreenToMap(pt);
+            let shape = gis.Locate(ptg, prec);
+            console.log(`Uid: ${shape?.Uid}`);
+
+            if (shape) {
+                shape.IsSelected = !shape.IsSelected;
+                gis.Draw();
+            }
+        }
+
+        if (gis.Mode === TGIS_ViewerMode.Edit) {
+            const lv = gis.Get("route");
+            if (!lv) return;
+            const prec = 10 / gis.Zoom();
+            let ptg = gis.ScreenToMap(pt);
+            let [shp, dist, part, proj] = lv.Locate(ptg, prec);
+            if (shp) {
+                gis.Editor.EditShape(shp, part, shp.Uid);
+            }
+        }
+    }
+
+    // load json layers from server
+    function TestJSON(gis) {
+        gis.Close();
+        const ds = [fetch(BasePath +"/data/points.json")
+            .then((res) => res.json())
+            .then((data) => {
+                let lv = new TGIS_LayerVector();
+                lv.Name = "points";
+                lv.ImportFromJSON(data);
+                lv.Params.Render.Expression = "HM_VAN";
+                lv.Params.Render.MinVal = 0;
+                lv.Params.Render.MaxVal = 244;
+                lv.Params.Render.Zones = 5;
+                lv.Params.Render.StartSize = 1;
+                lv.Params.Render.EndSize = 10;
+                lv.Params.Render.EndColor = "#FF0000";
+                lv.Params.Marker.Size = TGIS_Utils.GIS_RENDER_SIZE;
+                lv.Params.Marker.FillStyle = TGIS_Utils.GIS_RENDER_COLOR;
+                lv.ZOrder = 1;
+                return lv;
+            }),
+            fetch(BasePath +"/data/rivers.json")
+            .then((res) => res.json())
+            .then((data) => {
+                let lv = new TGIS_LayerVector();
+                lv.Name = "rivers";
+                lv.ImportFromJSON(data);
+
+                lv.Params.Render.Expression = "ID";
+                lv.Params.Render.MinVal = 1;
+                lv.Params.Render.MaxVal = 51;
+                lv.Params.Render.Zones = 5;
+                lv.Params.Render.StartSize = 1;
+                lv.Params.Render.EndSize = 10;
+                lv.Params.Line.LineWidth = TGIS_Utils.GIS_RENDER_SIZE;
+                lv.Params.Line.StrokeStyle = TGIS_Utils.GIS_RENDER_COLOR;
+                lv.ZOrder = 2;
+                return lv;
+            }),
+            fetch(BasePath +"/data/polygons.json")
+            .then((res) => res.json())
+            .then((data) => {
+                let lv = new TGIS_LayerVector();
+                lv.Name = "polygons";
+                lv.ImportFromJSON(data);
+                lv.Params.Label.Field = "NAME";
+                lv.Params.Label.Allocator = true;
+                lv.Params.Render.Expression = "POPULATION";
+                lv.Params.Render.MinVal = 59910;
+                lv.Params.Render.MaxVal = 3988800;
+                lv.Params.Render.Zones = 5;
+                lv.Params.Render.StartColor = "#F2F0FF";
+                lv.Params.Render.EndColor = "#F41E10";
+                lv.Params.Area.FillStyle = TGIS_Utils.GIS_RENDER_COLOR;
+                lv.ZOrder = 3;
+                return lv;
+            })];
+        Promise.all(ds)
+            .then((ds) => ds.sort((a, b) => b.ZOrder - a.ZOrder)
+                .forEach((lv) => { gis.Add(lv); gis.Draw(); }));
+    }
+
+    // query a layer using sql condition
+    function doSqlQuery(gis) {
+        const lv = gis.Get("polygons");
+        let shp = lv.FindFirst(lv.Extent, "POPULATION < 60000");
+        while (shp) {
+            shp.IsSelected = true;
+            shp = lv.FindNext();
+        }
+
+        lv.Params.Area.ShadowColor = "black";
+        lv.Params.Area.ShadowBlur = 4;
+
+        lv.Params.Label.Field = "POPULATION";
+        lv.Params.Query = "POPULATION < 1000000";
+
+        const lr = gis.Get("rivers");
+        lr.Active = false;
+        gis.Draw();
+    }
+
+</script>
+
+<h1>Javascript API demo</h1>
+<h2 class="comment"><a href="../Samples-API-Special">Special API samples</a></h2>
+<br />
+
+<table cellspacing="0" cellpadding="0" border="0">
+    <tbody>
+        <tr>
+            <td>
+                <div id="UpdatePanel1" class="form-group mb-2 mr-sm-2 font-size:smaller">
+                    <img id="GIS_FullExtent" onclick="GIS_FullExtent_Click()" src="~/Images/fullextent.gif" />
+                    <img id="GIS_ZoomIn" onclick="GIS_ZoomIn_Click()" src="~/Images/zoomin.gif" />
+                    <img id="GIS_ZoomOut" onclick="GIS_ZoomOut_Click()" src="~/Images/zoomout.gif" />
+
+                    <button id="btnModeSelect" type="button" class="btn btn-primary btn-sm font-size:smaller" onclick="doModeSelect(@Model.GIS.Name);">Select mode</button>
+                    <button id="btnModeEdit" type="button" class="btn btn-primary btn-sm font-size:smaller" onclick="doModeEdit(@Model.GIS.Name);">Edit mode</button>
+                    <button id="btnEndEdit" type="button" class="btn btn-warning btn-sm font-size:smaller" onclick="doEndEdit(@Model.GIS.Name);">End editing</button>
+                    <input type="checkbox" id="local" name="local" checked onchange="attachSelect(@Model.GIS.Name, this.checked)">
+                    <label for="local">Local mode</label>
+
+                </div>
+            </td>
+        </tr>
+        <tr>
+            <td>
+                <gis-viewer-web id="@Model.GIS.Id" rendering-mode="Html5" width="640px" height="480px" image-format="Png" border-style="solid" border-color="#999999" border-width="1px" back-color="Transparent" on-load="GIS_Load(@Model.GIS.Name)" release-on-leave="true">
+                </gis-viewer-web>
+            </td>
+        </tr>
+        <tr>
+            <td>
+                <label id="lblStatus">Status bar</label> &nbsp; <label id="lblScale">Scale</label>
+                <label id="taLength"></label> &nbsp; <label id="taArea"></label>
+            </td>
+        </tr>
+        <tr>
+            <td>
+                <div class="font-size:smaller" style="font-size:smaller">
+                    <b><span id="idle"></span></b> (the server releases the viewer after 6 minutes without requests)
+                    <span id="beat" style="color:red"></span>
+                </div>
+                <div class="custom-control custom-switch">
+                    <input id="showSwitch" type="checkbox" class="custom-control-input " onclick="EnableHeartbeat(this.checked);">
+                    <label class="custom-control-label" for="showSwitch">Enable heartbeat (every 10 s)</label>
+                </div>
+            </td>
+        </tr>
+    </tbody>
+</table>
+<input type="hidden" id="shape_id" name="shape_id" />
+<input type="hidden" id="shape_wkt" name="shape_wkt" />
+
+<hr />
+<div class="font-size:smaller">
+    <button id="btnCreatePoint" type="button" class="btn btn-success btn-sm" onclick="doCreatePoint(@Model.GIS.Name);">New Point</button>
+    <button id="btnCreateMultiPoint" type="button" class="btn btn-success btn-sm" onclick="doCreateMultiPoint(@Model.GIS.Name);">New MultiPoint</button>
+    <button id="btnCreateLine" type="button" class="btn btn-success btn-sm" onclick="doCreateLine(@Model.GIS.Name);">New Line</button>
+    <button id="btnCreatePolygon" type="button" class="btn btn-success btn-sm" onclick="doCreatePolygon(@Model.GIS.Name);">New Polygon</button>
+    <button id="btnAddPart" type="button" class="btn btn-secondary btn-sm" onclick="doAddPart(@Model.GIS.Name);">Add Part</button>
+    <button id="btnAddSnap" type="button" class="btn btn-secondary btn-sm" onclick="doAddSnap(@Model.GIS.Name);">Add Snap points</button>
+    <button id="btnEndEdit2" type="button" class="btn btn-dark btn-sm font-size:smaller" onclick="doEndEdit2(@Model.GIS.Name);">End editing shape</button>
+</div>
+<div class="font-size:smaller">
+    <button class="btn btn-warning btn-sm" onclick="buildCanvasLayers(@Model.GIS.Name)">Draw on canvas</button>
+    <button type="submit" class="btn btn-warning btn-sm" onclick="TestJSON(@Model.GIS.Name);">Import JSON</button>
+    <button id="btnTestSql" type="button" class="btn btn-warning btn-sm" onclick="doSqlQuery(@Model.GIS.Name);">Sql Query</button>
+    <button id="btnMeasureLine" type="button" class="btn btn-info  btn-sm" onclick="doMeasureLine(@Model.GIS.Name);">Measure Line</button>
+    <button id="btnMeasurePolygon" type="button" class="btn btn-info btn-sm" onclick="doMeasurePolygon(@Model.GIS.Name);">Measure Polygon</button>
+    <input type="checkbox" id="rectangle" onchange="doRectangle(@Model.GIS.Name, this.checked)">
+    <label for="rectangle">Rectangle</label>
+    <select id="units" onchange="doUnits(@Model.GIS.Name, this.value)">
+        <option value="metric" selected>metric</option>
+        <option value="imperial">imperial</option>
+    </select>
+</div>
+<button type="submit" class="btn btn-danger btn-sm" onclick="SendHeartbeat();">Send Heartbeat</button>
+<button type="submit" class="btn btn-danger btn-sm" onclick="TestRestFunctions();">Test Rest API</button>
+<button type="submit" class="btn btn-danger btn-sm" onclick="TestSendToHandlerWithPromiseAll();">Send commands to handler</button>
+<button type="submit" class="btn btn-danger btn-sm" onclick="GIS.SendToHandler('?handler=SetSnapLayer', { id: '@Model.GIS.Id' });">Set snap layer</button>
+
+<div class="desc">
+    <hr />
+    <p>
+        This sample demonstrates how to use Javascript API. <br/>
+        Check sources and script sections for details.
+    </p>
+    <p>
+        Viewer lifetime: the map tag has <code>release-on-leave="true"</code>, so the server releases the viewer
+        when the page is left. A page left open without requests loses its viewer after the idle time of the
+        service; "Enable heartbeat" (<code>GIS.StartHeartbeat</code>) keeps it, and "Send Heartbeat"
+        (<code>GIS.SendHeartbeat</code>) asks the server whether it still has the viewer. Most results of the
+        other buttons are written to the browser console.
+    </p>
+
+    <hr />
+</div>
+
+<script>
+    const gis = @Model.GIS.Name;
+    // restart the idle counter after a map request
+    gis.OnEndRequest = (sender) => {
+        IdleCounter(); doEndRequest()
+    }
+    // start counter
+    IdleCounter();
+
+    // attach select event for local layers
+    gis.OnSelect = (gis, ptg) => {
+        LocateShape(gis, ptg);
+    }
+</script>
+

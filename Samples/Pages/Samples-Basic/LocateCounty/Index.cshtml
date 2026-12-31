@@ -1,0 +1,151 @@
+﻿@page
+@using TatukGIS.NDK.ASPNET.Controllers
+@model Samples.Pages.Samples_Basic.LocateCounty.IndexModel
+@{
+    ViewData["Title"] = "Home page";
+}
+
+<script type="text/javascript">
+    function GIS_FullExtent_Click() {
+        GIS.SendGisCommand("FullExtent");
+    }
+    function GIS_ZoomIn_Click() {
+        GIS.SendGisCommand("ZoomIn");
+    }
+    function GIS_ZoomOut_Click() {
+        GIS.SendGisCommand("ZoomOut");
+    }
+    function GIS_FullWnd_Click() {
+        document.querySelector(".container").classList.replace("container", "container-fluid");
+        doResize();
+    }
+     
+</script>
+
+<script type="text/javascript" language="JavaScript">
+
+    //========================================================
+    // automatic resizing GIS component based on GIS_DIV size
+    //========================================================
+
+    var isIE11 = !!navigator.userAgent.match(/Trident\/7.0;/);
+    var resizeTimer = null;
+
+    function doResize() {
+        if (document.getElementById("GIS") != null) {
+            // hide map so encompassing GIS_DIV can be sized down
+            //document.getElementById("GIS").style.display = "none";
+        }
+        clearInterval(resizeTimer);
+        resizeTimer = setInterval(function () { doResizeTimer(); }, 500);
+    }
+
+    function doResizeTimer() {
+        clearInterval(resizeTimer);
+
+        odiv = document.getElementById("GIS_DIV");
+        gis_width = document.getElementById("GIS_WIDTH");
+        gis_height = document.getElementById("GIS_HEIGHT")
+
+        if (isIE11) {
+            // IE11 do this different - it callss OnResize upon each page load
+            // so we must filter it out if size does not change
+            if ((gis_width.value == odiv.offsetWidth)
+                &&
+                (gis_height.value == odiv.offsetHeight)
+            ) {
+                document.getElementById("GIS").style.display = "block";
+                return;
+            }
+        }
+        // set hidden field values based on GIS_DIV actual size
+        gis_width.value = odiv.offsetWidth;
+        gis_height.value = document.documentElement.clientHeight -
+            document.querySelector("header").clientHeight -
+            document.querySelector("footer").clientHeight - 60 - 112;
+
+        // and set it back to ASP.NET
+        GIS.SendToHandler("?handler=Resize", { gis_id: GIS.Id, width: gis_width.value, height: gis_height.value });
+       // __doPostBack("", ""); // see ASP.NET Load handler!
+    }
+</script>
+
+<input type="hidden" id="GIS_WIDTH" name="GIS_WIDTH" />
+<input type="hidden" id="GIS_HEIGHT" name="GIS_HEIGHT" />
+ 
+<div style="display: flex;flex-direction: column;height: 100vh;">
+    <table style="width: 100%;">
+        <tr>
+            <td>
+                <h1>Locate a&nbsp;county; Tablet friendly, Touch enabled</h1>
+                <h2 class="comment"><a href="../Samples-Basic">Simple Samples</a></h2>
+                <br />
+            </td>
+        </tr>
+        <tbody>
+            <tr>
+                <td>
+                    <div id="UpdatePanel1" class="form-group mb-2 mr-sm-2">
+                        <img id="GIS_FullExtent" onclick="GIS_FullExtent_Click()" src="~/Images/fullextent.gif" />
+                        <img id="GIS_ZoomIn" onclick="GIS_ZoomIn_Click()" src="~/Images/zoomin.gif" />
+                        <img id="GIS_ZoomOut" onclick="GIS_ZoomOut_Click()" src="~/Images/zoomout.gif" />
+                        <img id="GIS_FullWnd" onclick="GIS_FullWnd_Click()" src="~/Images/larger.gif" />
+                    </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <div id="GIS_DIV" style="width: 100%; flex-grow: 1;">
+        <gis-viewer-web id="@Model.GIS.Id" height="200px" width="320px" image-format="Png" border-style="solid" border-color="#999999" border-width="1px">
+        </gis-viewer-web>        
+    </div>
+    <div style="position: absolute; width: 250px; left: 50vw; top: 120px;">
+        <gis-scale-web id="@Model.GIS_Scale.Id" width="150px" height="27px" image-format="Png" fore-color="White">
+        </gis-scale-web>
+    </div>
+</div>
+
+<div id="UpdatePanel2" style="display: none; position: absolute; width: 100px; left: 30px; bottom: 100px">
+
+    <table id="TableDesc" style="background-color:Transparent;border-color:background;border-width:1px;border-style:Solid;width:250px;">
+        <tbody>
+            <tr>
+                <td style="font-weight:bold;">County:</td>
+                <td id="County"></td>
+            </tr>
+            <tr>
+                <td style="font-weight:bold;">Region:</td>
+                <td id="Region"></td>
+            </tr>
+            <tr>
+                <td style="font-weight:bold;">Population:</td>
+                <td id="Population"></td>
+            </tr>
+        </tbody>
+    </table>
+</div> 
+
+<script type="text/javascript">
+    GIS.OnAfterSelect = (idGis) => {
+        $("#UpdatePanel2").show();
+    };
+</script>
+
+<script type="text/javascript">
+    // set initial size (upon firs load only)
+    // but IS11 calls OnResize anyway
+    document.querySelector("header").style.display = "none";
+    document.querySelector("main").classList.remove("pb-3");
+    document.body.style.marginBottom = 0;
+    document.addEventListener("DOMContentLoaded", (event) => {
+        document.querySelector(".footer").style.display = "none";
+        if (!isIE11) {
+            if (document.getElementById("GIS_WIDTH").value == "") {
+
+                doResize();
+            }
+            document.body.onresize = doResize;
+        }
+    });
+
+</script>

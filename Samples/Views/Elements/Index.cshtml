@@ -1,0 +1,76 @@
+﻿@{
+    ViewData["Title"] = "Elements";
+}
+
+<h1>Maps with the custom elements</h1>
+<h2 class="comment"><a href="@Url.Content("~/")">All Samples</a></h2>
+<p class="comment">
+    The view of a controller (Controllers/ElementsController.cs) without tag helpers: the elements
+    <code>tatukgis-viewer</code>, <code>tatukgis-legend</code>, <code>tatukgis-scale</code> and
+    <code>tatukgis-north-arrow</code> of the module <code>DK_Blazor.min.js</code> show the maps "poland" and
+    "poland-water" that the application added with <code>AddGisElements</code> (Startup.cs). Each element asks the
+    server for its viewer when it comes into the page, in the session of the user. The legend of the second map is a
+    tree of HTML elements (attribute <code>html</code>): check boxes, expand buttons and symbols. The same elements
+    work in a plain HTML page: <a href="@Url.Content("~/Elements/Poland.html")">Elements/Poland.html</a>.
+</p>
+
+<div class="elements-form mb-2">
+    <button type="button" data-gis-command="FullExtent" data-gis-for="map1">Full extent</button>
+    <button type="button" data-gis-command="ZoomIn" data-gis-for="map1">Zoom in</button>
+    <button type="button" data-gis-command="ZoomOut" data-gis-for="map1">Zoom out</button>
+    <button type="button" id="btnLayers">Layers of the map</button>
+    <span>Scale: <span id="txtScale"></span></span>
+</div>
+
+<div class="elements-maps">
+    <div>
+        <tatukgis-viewer id="map1" map="poland" class="elements-map"></tatukgis-viewer>
+        <tatukgis-scale for="map1" style="width:200px;height:30px"></tatukgis-scale>
+        <tatukgis-north-arrow for="map1"></tatukgis-north-arrow>
+    </div>
+    <tatukgis-legend for="map1" style="width:200px;height:400px"></tatukgis-legend>
+    <ul id="lstLayers"></ul>
+</div>
+
+<h3 class="mt-3">The same project, prepared by Load</h3>
+<div class="elements-maps">
+    <tatukgis-viewer id="map2" map="poland-water" class="elements-map elements-small"></tatukgis-viewer>
+    <tatukgis-legend for="map2" html style="width:200px;height:250px"></tatukgis-legend>
+</div>
+
+<style>
+    .elements-form { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; align-items: center; }
+    .elements-maps { display: flex; flex-wrap: wrap; gap: 1rem; align-items: flex-start; }
+    .elements-map { width: 560px; height: 400px; border: 1px solid #999999; }
+    .elements-small { width: 400px; height: 250px; }
+</style>
+
+<!-- the module defines the elements; it loads the scripts of the library when the page has none -->
+<script type="module" src="@Url.Content("~/TatukGIS.NDK.ASPNET/DK_Blazor.min.js")"></script>
+<script type="text/javascript">
+    (function () {
+        const $ = (id) => document.getElementById(id);
+        const map1 = $("map1");
+
+        // the viewer is ready: element.viewer is the TGIS_ViewerWeb of the map (window.map1)
+        map1.addEventListener("tatukgis-ready", function (e) {
+            const gis = e.detail.viewer;
+            gis.AddEventListener("endrequest", function () { $("txtScale").textContent = gis.GetScaleText(); });
+        });
+
+        // an action of the controller works with the viewer of the element: the session of the user has it
+        $("btnLayers").addEventListener("click", async function () {
+            if (!map1.viewer)
+                return;
+            const response = await fetch("@Url.Content("~/Samples-Hosting/Elements/Layers")?id=" + encodeURIComponent(map1.viewer.Id));
+            if (!response.ok)
+                return;
+            const layers = await response.json();
+            $("lstLayers").replaceChildren(...layers.map((la) => {
+                const li = document.createElement("li");
+                li.textContent = la.name + (la.active ? "" : " (off)");
+                return li;
+            }));
+        });
+    })();
+</script>

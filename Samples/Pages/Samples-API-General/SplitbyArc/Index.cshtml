@@ -1,0 +1,107 @@
+﻿@page
+@using TatukGIS.NDK.ASPNET.Controllers
+@model Samples.Pages.Samples_API_General.SplitbyArc.IndexModel
+@{
+    ViewData["Title"] = "Home page";
+}
+
+<script type="text/javascript">
+    function GIS_FullExtent_Click() {
+        GIS.SendGisCommand("FullExtent");
+    }
+    function GIS_ZoomIn_Click() {
+        GIS.SendGisCommand("ZoomIn");
+    }
+    function GIS_ZoomOut_Click() {
+        GIS.SendGisCommand("ZoomOut");
+    }
+
+    function showMemo() {
+        $("#SplitResult").show()
+    }
+
+    function btnSplitClick() {
+        GIS.SendToHandler("?handler=SplitClick", { gis_id: GIS.Id }, showMemo);
+    }
+
+    function btnResetClick() {
+        GIS.SendToHandler("?handler=ResetClick", { gis_id: GIS.Id });
+        $("#SplitResult").hide()
+    }
+
+</script>
+
+<h1>Split with line</h1>
+<h2 class="comment"><a href="../Samples-API-General">General API samples</a></h2>
+<br />
+
+<table cellspacing="0" cellpadding="0" border="0">
+    <tbody>
+        <tr>
+            <td>
+                <div id="UpdatePanel1" class="form-group mb-2 mr-sm-2">
+                    <img id="GIS_FullExtent" onclick="GIS_FullExtent_Click()" src="~/Images/fullextent.gif" />
+                    <img id="GIS_ZoomIn" onclick="GIS_ZoomIn_Click()" src="~/Images/zoomin.gif" />
+                    <img id="GIS_ZoomOut" onclick="GIS_ZoomOut_Click()" src="~/Images/zoomout.gif" />
+                </div>
+            </td>
+        </tr>
+        <tr>
+            <td>
+                <gis-viewer-web id="@Model.GIS.Id" height="320px" width="480px" image-format="Png" border-style="solid" border-color="#999999" border-width="1px">
+                </gis-viewer-web>
+            </td>
+        </tr>
+    </tbody>
+</table>
+
+
+<table>
+    <tbody>
+        <tr>
+            <td colspan="2">
+                <p>
+                    Click two or more points on the map to draw the splitting line.
+                </p>
+            </td>
+        </tr>
+        <tr>
+            <td>
+                <div id="UpdatePanel2">
+                    <input type="button" onclick="btnSplitClick()" name="ButtonSplit" value="Split shape" id="ButtonSplit" class="btn btn-danger" />
+                </div>
+            </td>
+            <td align="right">
+                <div id="UpdatePanel3">
+                    <span id="SplitResult" style="display: none;" class="ml-2">Shapes after split: ...</span>
+                </div>
+            </td>
+        </tr>
+        <tr>
+            <td>
+                <div id="UpdatePanel4">
+                    <input type="button" onclick="btnResetClick()" name="ButtonReset" value="Reset" id="ButtonReset" class="btn btn-secondary" />
+                </div>
+            </td>
+        </tr>
+    </tbody>
+</table>
+
+
+<div class="desc">
+    <hr />
+    <p>
+        This sample demonstrates the use of topology functionality (CreateShape,
+        TGIS_Topology.Create and TGIS_Topology.SplitByArc functions) in the TatukGIS
+        Developer Kernel for ASP.NET to split a polygon shape into multiple polygons
+        using a splitting line drawn by the on-line user.
+    </p>
+    <p>
+        To split polygon simply draw the splitting line by clicking in the map window.
+        The splitting line can be complex, formed with an unlimited number of vertices,
+        and can cut the polygon into more than just two shapes. Click on the "Split
+        Shape" button to render the result of the splitting operation. To start again
+        from the beginning, click the "Reset" button.
+    </p>
+    <hr />
+</div>

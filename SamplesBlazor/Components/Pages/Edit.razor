@@ -1,0 +1,169 @@
+﻿@page "/edit"
+@rendermode InteractiveServer
+@using System.Drawing
+@using System.Text.Json
+
+<PageTitle>Edit and measure - TatukGIS DK for Blazor</PageTitle>
+
+<h1>Edit and measure</h1>
+<p class="about">
+    Draw a point, a line or a polygon with the editor of the browser and save it with its caption into a layer of
+    the server (CommitEditAsync; the EditCommitEvent of the viewer writes it). In the Edit mode a click on a saved
+    shape edits it again (EditShape on the server). The editor and the measure modes give the length and the area
+    (OnMeasure). The layer is in memory: nothing is written to the disk.
+</p>
+
+<div class="toolbar">
+    <button id="new-point" disabled="@(!ready)" @onclick="() => NewAsync(TGIS_ShapeType.Point)">New point</button>
+    <button id="new-line" disabled="@(!ready)" @onclick="() => NewAsync(TGIS_ShapeType.Arc)">New line</button>
+    <button id="new-polygon" disabled="@(!ready)" @onclick="() => NewAsync(TGIS_ShapeType.Polygon)">New polygon</button>
+    <input id="caption" placeholder="Caption" @bind="caption" />
+    <button id="save" disabled="@(!ready)" @onclick="SaveAsync">Save</button>
+    <button id="end-edit" disabled="@(!ready)" @onclick="() => gis.EndEditAsync()">End edit</button>
+    <span class="sep"></span>
+    <button id="mode-drag" class="@Active(TGIS_ViewerMode.Drag)" @onclick="() => ModeAsync(TGIS_ViewerMode.Drag)">Drag</button>
+    <button id="mode-edit" class="@Active(TGIS_ViewerMode.Edit)" @onclick="() => ModeAsync(TGIS_ViewerMode.Edit)">Edit</button>
+    <button id="mode-measure-line" class="@Active(TGIS_ViewerMode.MeasureLine)" @onclick="() => ModeAsync(TGIS_ViewerMode.MeasureLine)">Measure a line</button>
+    <button id="mode-measure-polygon" class="@Active(TGIS_ViewerMode.MeasurePolygon)" @onclick="() => ModeAsync(TGIS_ViewerMode.MeasurePolygon)">Measure an area</button>
+</div>
+
+<div class="map-row">
+    <TGIS_ViewerBlazor @ref="gis" Name="GIS" Height="480px" class="map" Mode="mode" OnLoad="OpenProject"
+                       OnReady="() => ready = true" OnMeasure="Measured" />
+    <div class="side">
+        <TGIS_LegendBlazor For="GIS" Width="220px" Height="260px" Html="true" />
+        <TGIS_ScaleBlazor For="GIS" Width="200px" />
+    </div>
+</div>
+
+<dl class="status">
+    <dt>Measure</dt>
+    <dd id="measure">@measure</dd>
+    <dt>Saved</dt>
+    <dd id="saved">@status</dd>
+</dl>
+
+<table class="shapes" id="shapes">
+    <thead><tr><th>Uid</th><th>Caption</th></tr></thead>
+    <tbody>
+        @foreach (var s in saved)
+        {
+            <tr><td>@s.Key</td><td>@s.Value</td></tr>
+        }
+    </tbody>
+</table>
+
+@code {
+    // the layer of the edits: in memory, in the viewer of the page
+    private const string LAYER = "edits";
+
+    private TGIS_ViewerBlazor gis;
+    private TGIS_ViewerMode? mode = TGIS_ViewerMode.Drag;
+    private bool ready;
+    private string caption = "";
+    private string measure = "";
+    private string status = "";
+    private readonly SortedDictionary<long, string> saved = new();
+
+    private string Active(TGIS_ViewerMode _mode) => mode == _mode ? "active" : null;
+
+    // runs once, on the server, when the viewer is made (the request of the browser, not the circuit)
+    private static void OpenProject(TGIS_ViewerWeb _viewer)
+    {
+        _viewer.Open(SampleData.Poland);
+        var lv = new TGIS_LayerVector { Name = LAYER, Caption = "Edits", CS = _viewer.Viewer.CS };
+        lv.Open();
+        lv.AddField("caption", TGIS_FieldType.String, 64, 0);
+        lv.Params.Area.Color = TGIS_Color.FromARGB(160, 240, 180, 41);
+        lv.Params.Area.OutlineColor = TGIS_Color.FromRGB(31, 59, 87);
+        lv.Params.Line.Color = TGIS_Color.FromRGB(214, 69, 65);
+        lv.Params.Line.Width = 40;
+        lv.Params.Marker.Color = TGIS_Color.FromRGB(214, 69, 65);
+        lv.Params.Marker.Size = 160;
+        _viewer.Viewer.Add(lv);
+        _viewer.EditCommitEvent += Commit;
+        _viewer.Click += Pick;
+    }
+
+    // a commit of the page (CommitEditAsync), in its request with the lock of the viewer: write the shape
+    private static void Commit(object _sender, TGIS_EditCommitEventArgs _e)
+    {
+        if (_e.Layer != LAYER)
+            return;
+        var viewer = (TGIS_ViewerWeb)_sender;
+        TGIS_Shape shp = _e.Write(); // the edited shape, or a new one
+        string text = (_e.Data.ValueKind == JsonValueKind.Object) && _e.Data.TryGetProperty("caption", out JsonElement c) &&
+                      (c.ValueKind == JsonValueKind.String) ? c.GetString() : "";
+        if (text != "" || _e.Uid <= 0)
+            shp.SetField("caption", text);
+        _e.Result = new { caption = Convert.ToString(shp.GetField("caption")) };
+        // the server no longer sends the shape it gave the editor (Pick); EndEdit also sets the mode Auto, which the
+        // browser would take: the mode stays
+        TGIS_ViewerMode was = viewer.Mode;
+        viewer.EndEdit();
+        viewer.Mode = was;
+        viewer.Update();
+    }
+
+    // a click on the map in the Edit mode: a saved shape under it is edited again
+    private static void Pick(object _sender, ImageClickEventArgs _e)
+    {
+        var viewer = (TGIS_ViewerWeb)_sender;
+        if (viewer.Mode != TGIS_ViewerMode.Edit || viewer.Get(LAYER) is not TGIS_LayerVector lv)
+            return;
+        TGIS_Shape shp = lv.Locate(viewer.ScreenToMap(new Point(_e.X, _e.Y)), 10 / viewer.Zoom);
+        if (shp != null)
+            viewer.EditShape(shp);
+    }
+
+    private static bool Measures(TGIS_ViewerMode? _mode) =>
+        _mode == TGIS_ViewerMode.MeasureLine || _mode == TGIS_ViewerMode.MeasurePolygon;
+
+    private async Task ModeAsync(TGIS_ViewerMode _mode)
+    {
+        // the measure modes and the editor share the shape of the browser: a measure is not edited or saved, and
+        // a shape that is drawn is not measured on
+        if (ready && (_mode != mode) && (Measures(mode) || Measures(_mode)))
+        {
+            await gis.CancelEditAsync();
+            measure = "";
+        }
+        mode = _mode;
+    }
+
+    private async Task NewAsync(TGIS_ShapeType _type)
+    {
+        mode = TGIS_ViewerMode.Edit; // the editor works in the Edit mode
+        await gis.CreateShapeAsync(_type);
+        status = "Click the map to add the points of the " + (_type == TGIS_ShapeType.Arc ? "line" : _type.ToString().ToLowerInvariant()) + ".";
+    }
+
+    private async Task SaveAsync()
+    {
+        try
+        {
+            TGIS_BlazorEditCommit done = await gis.CommitEditAsync(LAYER, new { caption });
+            if (done == null)
+            {
+                status = "Nothing to save: draw a shape first.";
+                return;
+            }
+            string text = done.Result.ValueKind == JsonValueKind.Object ? done.Result.GetProperty("caption").GetString() : caption;
+            saved[done.Uid] = text;
+            status = $"Saved {done.Uid}: {text}";
+        }
+        catch (JSException ex)
+        {
+            status = "Not saved: " + ex.Message;
+        }
+    }
+
+    private void Measured(TGIS_BlazorMeasureEventArgs _e)
+    {
+        if (_e.PointsCount == 0)
+            measure = ""; // the edit ended
+        else
+            measure = _e.AreaText != "" ? $"{_e.LengthText}, {_e.AreaText} ({_e.PointsCount} points)"
+                                        : $"{_e.LengthText} ({_e.PointsCount} points)";
+    }
+}

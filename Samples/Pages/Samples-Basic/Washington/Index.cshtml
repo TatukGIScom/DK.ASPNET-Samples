@@ -1,0 +1,98 @@
+﻿@page
+@using TatukGIS.NDK.ASPNET.Controllers
+@model Samples.Pages.Samples_Basic.Washington.IndexModel
+@{
+    ViewData["Title"] = "Home page";
+}
+
+<script type="text/javascript">
+    function GIS_FullExtent_Click() {
+        GIS.SendGisCommand("FullExtent");
+    }
+    function GIS_ZoomIn_Click() {
+        GIS.SendGisCommand("ZoomIn");
+    }
+    function GIS_ZoomOut_Click() {
+        GIS.SendGisCommand("ZoomOut");
+    }
+
+    function submitChanges(_name) {
+        GIS.SendToHandler("?handler=UpdateVisible", { gis_id: GIS.Id, name: _name });
+    }
+</script>
+
+<h1>Choice of Visible Layers  </h1>
+<h2 class="comment"><a href="../Samples-Basic">Simple Samples</a></h2>
+<br />
+
+<table style="width: 237px; height: 204px" cellspacing="0" cellpadding="0" border="0">
+    <tbody>
+        <tr>
+            <td>
+                <div id="UpdatePanel1" class="form-group mb-2 mr-sm-2">
+                    <img id="GIS_FullExtent" onclick="GIS_FullExtent_Click()" src="~/Images/fullextent.gif" />
+                    <img id="GIS_ZoomIn" onclick="GIS_ZoomIn_Click()" src="~/Images/zoomin.gif" />
+                    <img id="GIS_ZoomOut" onclick="GIS_ZoomOut_Click()" src="~/Images/zoomout.gif" />
+                </div>
+            </td>
+        </tr>
+        <tr>
+            <td>
+                <gis-viewer-web id="@Model.GIS.Id" height="320px" width="480px" image-format="Png" border-style="solid" border-color="#999999" border-width="1px">
+                </gis-viewer-web>
+            </td>
+        </tr>
+    </tbody>
+</table>
+
+    <p class="comment">
+        <div id="UpdatePanel2">
+            <table ID="Table1" style="background-color:#E9E9E9;width:480px;">
+                <tbody>
+                    <tr>
+                        <td>
+                            <span id="Label1" class="bold" style="font-weight:bold;">Choose visible layers</span>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td style="width:120px;">
+                            <input type="radio" id="btnDOQQ" onclick="submitChanges('DOQQ')" name="layers" />
+                            <label for="btnDOQQ">DOQQ photos</label>
+                        </td>
+                        <td style="width:120px;">
+                            <input type="radio" id="btnTiger" onclick="submitChanges('Tiger')" name="layers" />
+                            <label for="btnTiger">Tiger vectors</label>
+                        </td>
+                        <td style="width:120px;">
+                            <input type="radio" id="btnBoth" checked="checked" onclick="submitChanges('Both')" name="layers" />
+                            <label for="btnBoth">Both</label>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+
+        </div>
+    </p>
+
+    <div class="desc">
+        <hr />
+        <p>
+            This sample uses the TatukGIS Developer Kernel for ASP.NET to internet publish vector street map
+            coverage's and a TatukGIS PixelStore format image layer. The data used for this sample is
+            similar to that in the prior sample except that the image layer is a TatukGIS PixelStore file,
+            as opposed to the "TIFF" image file used in the prior sample. The TatukGIS PixelStore format
+            is an SQL based virtual tiled image hierarchy system that offers top speed with even the largest
+            image files.
+        <p>
+            Refer to the TatukGIS web site for information on the advantages of the PixelStore format.
+            The TatukGIS free Viewer may be used to create a PixelStore image file.
+        </p>
+        <p>
+            This sample demonstrates how to select which layer(s) are to be visible in the map presentation.
+            Options are to present only the image layer or the SHP format vectors or both image and vectors
+            together. It is important to name the layers in the <a href="#project">project file</a> and use
+            the function <code>LayerActive("<em>layer</em>")</code> in the proper way with the names given
+            to the layers.
+        </p>
+        <hr />
+    </div>

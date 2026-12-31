@@ -1,0 +1,61 @@
+﻿@page
+@model Samples.Pages.Samples_API_Special.WebTiles.IndexModel
+@{
+    ViewData["Title"] = "Home page";
+}
+
+<h1>WebTiles</h1>
+<h2 class="comment"><a href="../Samples-API-Special">Special API samples</a></h2>
+<br />
+
+<div class="desc">
+    <hr />
+    <p>
+        This sample demonstrates the tile service of TatukGIS Developer Kernel for ASP.NET Core: a project drawn as
+        web map tiles by a pool of viewers, four by four tiles at once, and kept in a cache for 24 hours.
+        <code>Startup</code> adds the map with <code>services.AddGisTiles(o =&gt; o.AddMap("poland", ...))</code>
+        and its endpoints with <code>endpoints.MapGisTiles()</code>:
+    </p>
+    <ul>
+        <li>tiles: <code>/tatukgis/tiles/poland/{z}/{x}/{y}.png</code> (also <code>.jpg</code> and
+            <code>.webp</code>; <code>{y}@@2x.png</code> for 512 x 512 tiles of HiDPI screens)</li>
+        <li>TileJSON of the map: <a href="../tatukgis/tiles/poland">/tatukgis/tiles/poland</a></li>
+    </ul>
+    <p>
+        The Poland tiles over OpenStreetMap in three map clients:
+    </p>
+    <ul>
+        <li><a href="../WebTiles/Poland_Leaflet.html">Leaflet</a></li>
+        <li><a href="../WebTiles/Poland_OpenLayers.html">OpenLayers</a></li>
+        <li><a href="../WebTiles/Poland_MapLibre.html">MapLibre GL JS</a> (with the TileJSON of the map)</li>
+    </ul>
+    <p>
+        The page <a href="WebTiles/PolandTiles">PolandTiles</a> answers the same tiles at the addresses of older
+        clients: rows from the bottom (Google) and Bing quadkeys.
+    </p>
+    <p>
+        TatukGIS also hosts a sample tile server with Natural Earth Data:
+        <a href="https://samples.tatukgis.com/TileServer/NED/NaturalEarthData_Cultural.aspx?mode=tms&amp;tile=2/2/1.png">NaturalEarthData_Cultural.aspx</a>.
+    </p>
+    <p>
+        You can use it in TatukGIS products with a connector file like this one:
+    </p>
+    <ul>
+        <li>
+            NaturalEarthData_Cultural.ttkwp<br>
+            <br>
+            <code>
+                [TatukGIS Layer]<br>
+                Storage=WEBTILES<br>
+                Type=TMS<br>
+                TilesOrder=DOWNRIGHT<br>
+                Name=ned_tiles_cultural<br>
+                Caption=Natural Earth Data (Culture) Tiles<br>
+                Url1=https://samples.tatukgis.com/TileServer/NED/NaturalEarthData_Cultural.aspx?mode=tms&tile=<br>
+                EndLevel=11<br>
+                Format=png<br>
+                Copyright=Natural Earth Data
+            </code>
+        </li>
+    </ul>
+</div>

@@ -1,0 +1,40 @@
+﻿@page
+@{
+    ViewData["Title"] = "Map in markup";
+}
+
+<h1>Map in markup</h1>
+<h2 class="comment"><a href="../Samples-Basic">Simple Samples</a></h2>
+<p class="comment">
+    The project, start view and mode of the map are attributes of its tag, and its server code is a viewer handler
+    (App_Code/MarkupSampleHandler.cs): the page has no code-behind. Click a county to see its name.
+</p>
+
+<div class="form-group mb-2 mr-sm-2">
+    <img id="GIS_FullExtent" gis-command="FullExtent" gis-for="GIS" src="~/Images/fullextent.gif" alt="Full extent" />
+    <img id="GIS_ZoomIn" gis-command="ZoomIn" gis-for="GIS" src="~/Images/zoomin.gif" alt="Zoom in" />
+    <img id="GIS_ZoomOut" gis-command="ZoomOut" gis-for="GIS" src="~/Images/zoomout.gif" alt="Zoom out" />
+    <button id="btnLevel" type="button">Level 7</button>
+    <button id="btnLayers" type="button">Layers</button>
+</div>
+
+<gis-viewer-web id="GIS" width="480px" height="320px" image-format="Png" border-style="solid" border-color="#999999" border-width="1px"
+                project="~/App_Data/Wisconsin/locateCounty.ttkgp" extent="-90.6,42.9,-88.6,44.3" epsg="4326" mode="Auto"
+                handler="markup" release-on-leave="true">
+</gis-viewer-web>
+<br />
+<gis-scale-web id="GIS_Scale" for="GIS" width="200px" height="40px" image-format="Png"></gis-scale-web>
+
+<p>County: <span id="County"></span></p>
+<pre id="Info"></pre>
+
+<script type="text/javascript">
+    document.getElementById("btnLayers").addEventListener("click", async function () {
+        const names = await GIS.Invoke("layers");
+        document.getElementById("Info").textContent = names.join("\n");
+    });
+    document.getElementById("btnLevel").addEventListener("click", async function () {
+        const scale = await GIS.Invoke("level", 7);
+        document.getElementById("Info").textContent = "Scale " + scale;
+    });
+</script>

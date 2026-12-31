@@ -1,0 +1,220 @@
+﻿@page
+@{
+    ViewData["Title"] = "Projections";
+    string first = ProjectionsSampleHandler.FirstSystem;
+}
+
+<script>
+    // the page: the coordinate system of the map, its description, the mouse and a clicked point in several systems
+    function el(_id) {
+        return document.getElementById(_id);
+    }
+
+    function setStatus(_text) {
+        el("Status").textContent = _text;
+    }
+
+    // a handler command; an answer { error } also when the request fails
+    async function ask(_gis, _name, _args) {
+        try {
+            const r = await _gis.Invoke(_name, _args);
+            return r || { error: "No answer." };
+        } catch (e) {
+            return { error: String(e.message || e) };
+        }
+    }
+
+    let units = "";
+
+    // the system of the map and the layers it could not draw
+    function showInfo(_info) {
+        units = _info.units;
+        el("csName").textContent = _info.name;
+        el("csEpsg").textContent = _info.custom ? "none (" + _info.epsg + ": a number of the DK for a system built in code)" : _info.epsg;
+        el("csUnits").textContent = _info.units;
+        el("csArea").textContent = _info.area ?
+            "longitude " + _info.area[0] + " to " + _info.area[2] + ", latitude " + _info.area[1] + " to " + _info.area[3] :
+            "the world";
+        el("csWkt").textContent = _info.wkt;
+        if (_info.errors.length)
+            setStatus("Not drawn in this system: " + _info.errors.map(function (e) { return e.layer + " (" + e.error + ")"; }).join(", "));
+    }
+
+    async function changeSystem(_gis) {
+        const key = el("selSystem").value;
+        el("numMeridian").disabled = key[0] !== "p";
+        setStatus("");
+        el("tblPoint").hidden = true;
+        _gis.ClosePopups();
+        const r = await ask(_gis, "system", { key: key, meridian: Number(el("numMeridian").value) || 0 });
+        if (r.error)
+            setStatus(r.error);
+        else
+            showInfo(r);
+    }
+
+    function format(_v) {
+        return _v === null ? "out of its area of use" :
+            _v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    // a clicked point in degrees of WGS84 and in other systems
+    async function showPoint(_gis, _ptg) {
+        const r = await ask(_gis, "point", { x: _ptg.X, y: _ptg.Y });
+        if (r.error) {
+            setStatus(r.error);
+            return;
+        }
+        const lonLat = TGIS_Utils.FormatLatitude(r.lat, 1) + ", " + TGIS_Utils.FormatLongitude(r.lon, 1);
+        el("ptWgs").textContent = lonLat + " (" + r.lat.toFixed(6) + ", " + r.lon.toFixed(6) + ")";
+        const body = el("tblPoint").tBodies[0];
+        body.replaceChildren();
+        r.systems.forEach(function (s) {
+            const tr = body.insertRow();
+            tr.insertCell().textContent = s.name;
+            tr.insertCell().textContent = s.epsg > 0 ? s.epsg : "";
+            tr.insertCell().textContent = format(s.x);
+            tr.insertCell().textContent = s.x === null ? "" : format(s.y);
+        });
+        el("tblPoint").hidden = false;
+        const box = document.createElement("div");
+        box.textContent = lonLat;
+        _gis.ClosePopups();
+        _gis.ShowPopup(_ptg, box);
+    }
+
+    // called by the viewer tag (on-load) while the page loads: the controls under the map come later
+    function PRJ_Load(_gis) {
+        if (document.readyState === "loading") {
+            document.addEventListener("DOMContentLoaded", function () { PRJ_Load(_gis); });
+            return;
+        }
+        el("selSystem").addEventListener("change", function () { changeSystem(_gis); });
+        el("numMeridian").addEventListener("change", function () { changeSystem(_gis); });
+        el("numMeridian").disabled = el("selSystem").value[0] !== "p";
+        el("btnFullExtent").addEventListener("click", function () { _gis.SendGisCommand("FullExtent"); });
+
+        // the system and the errors of the drawing: after each map
+        _gis.AddEventListener("endrequest", async function (e) {
+            if (e.Status !== "done")
+                return;
+            const r = await ask(_gis, "info");
+            if (!r.error)
+                showInfo(r);
+        });
+        _gis.AddEventListener("mousemove", function (e) {
+            el("Mouse").textContent = !e.Map ? "" : units === "degree" ?
+                e.Map.X.toFixed(5) + ", " + e.Map.Y.toFixed(5) + " degrees" :
+                format(e.Map.X) + ", " + format(e.Map.Y) + " " + units;
+        });
+        _gis.AddEventListener("click", function (e) {
+            e.PreventDefault();
+            showPoint(_gis, e.Map);
+        });
+
+        // the first map came before these listeners
+        ask(_gis, "info").then(function (r) {
+            if (!r.error)
+                showInfo(r);
+        });
+    }
+</script>
+
+<h1>Projections</h1>
+<h2 class="comment"><a href="../Samples-API-General">General API samples</a></h2>
+<p class="comment">
+    The countries of the world and a graticule in WGS84, shown in a coordinate system chosen from the list: the
+    viewer projects the layers on the fly. Click the map for the point in several coordinate systems.
+</p>
+
+<div class="prj-tools">
+    <label>
+        Coordinate system
+        <select id="selSystem">
+            @foreach (var group in ProjectionsSampleHandler.Systems.GroupBy(s => s.Group))
+            {
+                <optgroup label="@group.Key">
+                    @foreach (ProjectionsSystem system in group)
+                    {
+                        <option value="@system.Key" selected="@(system.Key == first)">@system.Title</option>
+                    }
+                </optgroup>
+            }
+        </select>
+    </label>
+    <label>Central meridian <input id="numMeridian" type="number" min="-180" max="180" step="15" value="0" /></label>
+    <button id="btnFullExtent" type="button">Whole map</button>
+</div>
+
+<div class="prj">
+    <gis-viewer-web id="GIS" mode="Auto" width="720px" height="480px" image-format="Png" hidpi="true"
+                    border-style="solid" border-color="#999999" border-width="1px"
+                    handler="projections" release-on-leave="true" on-load="PRJ_Load(GIS)">
+    </gis-viewer-web>
+    <gis-legend-web id="GIS_Legend" for="GIS" html="true" width="220px" height="480px"
+                    border-style="solid" border-color="#999999" border-width="1px">
+    </gis-legend-web>
+</div>
+<div class="prj-tools">
+    <span>Mouse: <span id="Mouse"></span></span>
+    <span id="Status"></span>
+</div>
+
+<table class="prj-info">
+    <tr><th>System of the map</th><td id="csName"></td></tr>
+    <tr><th>EPSG</th><td id="csEpsg"></td></tr>
+    <tr><th>Units</th><td id="csUnits"></td></tr>
+    <tr><th>Area of use</th><td id="csArea"></td></tr>
+</table>
+<details class="prj-wkt">
+    <summary>WKT of the system</summary>
+    <pre id="csWkt"></pre>
+</details>
+
+<table id="tblPoint" class="prj-point" hidden>
+    <caption>The clicked point: <span id="ptWgs"></span></caption>
+    <thead><tr><th>Coordinate system</th><th>EPSG</th><th>X (easting)</th><th>Y (northing)</th></tr></thead>
+    <tbody></tbody>
+</table>
+
+<div class="desc">
+    <hr />
+    <p>This sample shows:</p>
+    <ul>
+        <li>
+            the coordinate system of the viewer (<code>CS</code>): the layers keep their own system (WGS84) and the
+            viewer projects them on the fly; a system with an EPSG code (<code>TGIS_CSFactory.ByEPSG</code>) is
+            zoomed to its area of use (<code>UsageExtent</code>), the others to the whole map
+        </li>
+        <li>
+            the projections of the DK (<code>TGIS_Utils.CSProjList</code>, the standard ones) as systems built in
+            code (<code>CSProjectedCoordinateSystemList.Prepare</code>): WGS84 in meters, the default parameters of
+            the projection (<code>DefaultParams</code>) and the central meridian of the page (parameters in
+            radians). Prepare gives a known system when one has these parameters (Robinson around the meridian 0
+            is World_Robinson, ESRI 54030), otherwise a new one that the DK numbers
+        </li>
+        <li>
+            the description of a system: its name, EPSG code, units, area of use and WKT (<code>PrettyWKT</code>)
+        </li>
+        <li>
+            a point converted on the server (<code>ToWGS</code> and <code>FromWGS</code>, radians) into degrees of
+            WGS84, Web Mercator, the UTM zone of the point and two systems of Europe, each only in its area of use
+        </li>
+        <li>
+            DK server code called from the page with GIS.Invoke (App_Code/ProjectionsSampleHandler.cs); a layer
+            that a system cannot draw is left out of the map (<code>PaintExceptionEvent</code>) and the page names
+            it
+        </li>
+    </ul>
+    <hr />
+</div>
+
+<style>
+    .prj { display: flex; gap: 8px; align-items: flex-start; }
+    .prj-tools { display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; margin: 0.5rem 0; }
+    .prj-info th, .prj-point th { padding: 2px 12px 2px 0; text-align: left; font-weight: 600; }
+    .prj-info td, .prj-point td { padding: 2px 12px 2px 0; }
+    .prj-point { margin-top: 0.5rem; border-collapse: collapse; }
+    .prj-point caption { caption-side: top; text-align: left; font-weight: 600; }
+    .prj-wkt pre { font-size: 11px; max-height: 240px; overflow: auto; background: #f6f6f6; padding: 6px; }
+</style>

@@ -1,0 +1,180 @@
+﻿@page
+@model Samples.Pages.Samples_API_Special.Sketch.IndexModel
+@{
+    ViewData["Title"] = "Home page";
+}
+
+<script type="text/javascript">
+    // the drawings of the user, and a file of the user shown over the map
+    let sketch = null;
+    let uploaded = null;
+
+    function GIS_FullExtent_Click() {
+        GIS.SendGisCommand("FullExtent");
+    }
+    function GIS_ZoomIn_Click() {
+        GIS.SendGisCommand("ZoomIn");
+    }
+    function GIS_ZoomOut_Click() {
+        GIS.SendGisCommand("ZoomOut");
+    }
+
+    // the tool draws with clicks or a drag; with no tool the map is moved
+    function setTool(_tool) {
+        sketch.Tool = _tool;
+        document.getElementById("finish").disabled = (_tool !== "line") && (_tool !== "polygon");
+    }
+
+    // the color of new drawings
+    function setColor(_color) {
+        sketch.Style["stroke"] = _color;
+        sketch.Style["fill"] = _color;
+        sketch.Style["marker-color"] = _color;
+    }
+
+    // the drawings as GeoJSON, after each change
+    function showDrawings() {
+        document.getElementById("geojson").value = JSON.stringify(sketch.ToGeoJSON(), null, 1);
+        document.getElementById("undo").disabled = !sketch.CanUndo;
+        document.getElementById("redo").disabled = !sketch.CanRedo;
+        document.getElementById("count").textContent = sketch.Layer.Features().length + " drawings";
+    }
+
+    function download() {
+        const blob = new Blob([sketch.ToGeoJSON(true)], { type: "application/geo+json" });
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = "drawings.geojson";
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+    }
+
+    // the server draws the map in another coordinate system; the layers of the browser follow it (cschange)
+    function setSystem(_epsg) {
+        GIS.SendGisCommand("SetCSByEPSG", [_epsg]);
+    }
+
+    // a file of the user, read by the server, shown over the map
+    async function openFile(_input) {
+        const file = _input.files[0];
+        if (!file)
+            return;
+        const status = document.getElementById("fileStatus");
+        status.textContent = "reading " + file.name + "...";
+        try {
+            const fc = await GisToGeoJSON(file);
+            uploaded.Clear();
+            uploaded.EPSG = fc.epsg; // 4326; 0 for a file without a coordinate system
+            await uploaded.Load(fc);
+            GIS.Draw();
+            status.textContent = file.name + ": " + fc.features.length + " features" +
+                (fc.truncated ? " (the first only)" : "");
+            const e = uploaded.Extent;
+            const margin = Math.max(e.XMax - e.XMin, e.YMax - e.YMin) * 0.05; // the edges stay visible
+            if (margin > 0)
+                GIS.SendGisCommand("VisibleExtent",
+                    [e.XMin - margin, e.YMin - margin, e.XMax + margin, e.YMax + margin]);
+        } catch (err) {
+            status.textContent = err.message;
+        }
+        _input.value = "";
+    }
+
+    function GIS_Load(gis) {
+        gis.EnableKeyboard();
+
+        uploaded = new TGIS_LayerGeoJSON("file");
+        uploaded.Params.Line.StrokeStyle = "#1e6ec8";
+        uploaded.Params.Area.StrokeStyle = "#1e6ec8";
+        uploaded.Params.Area.FillStyle = "rgba(30,110,200,0.25)";
+        uploaded.Params.Marker.FillStyle = "#1e6ec8";
+        gis.Add(uploaded);
+
+        sketch = new TGIS_SketchTools(gis);
+        sketch.OnChange = showDrawings;
+        // the viewer is loaded before the elements below it
+        if (document.readyState === "loading")
+            document.addEventListener("DOMContentLoaded", showDrawings);
+        else
+            showDrawings();
+    }
+</script>
+
+<h1>Drawing and GeoJSON</h1>
+<h2 class="comment"><a href="../Samples-API-Special">Special API samples</a></h2>
+<br />
+
+<div id="UpdatePanel1" class="form-group mb-2 mr-sm-2">
+    <img id="GIS_FullExtent" onclick="GIS_FullExtent_Click()" src="~/Images/fullextent.gif" />
+    <img id="GIS_ZoomIn" onclick="GIS_ZoomIn_Click()" src="~/Images/zoomin.gif" />
+    <img id="GIS_ZoomOut" onclick="GIS_ZoomOut_Click()" src="~/Images/zoomout.gif" />
+    &nbsp;
+    <input type="radio" id="toolNone" name="tool" value="" checked onchange="setTool(this.value)" />
+    <label for="toolNone">Move</label>
+    <input type="radio" id="toolPoint" name="tool" value="point" onchange="setTool(this.value)" />
+    <label for="toolPoint">Point</label>
+    <input type="radio" id="toolLine" name="tool" value="line" onchange="setTool(this.value)" />
+    <label for="toolLine">Line</label>
+    <input type="radio" id="toolPolygon" name="tool" value="polygon" onchange="setTool(this.value)" />
+    <label for="toolPolygon">Polygon</label>
+    <input type="radio" id="toolRectangle" name="tool" value="rectangle" onchange="setTool(this.value)" />
+    <label for="toolRectangle">Rectangle</label>
+    <input type="radio" id="toolCircle" name="tool" value="circle" onchange="setTool(this.value)" />
+    <label for="toolCircle">Circle</label>
+    <input type="radio" id="toolFreehand" name="tool" value="freehand" onchange="setTool(this.value)" />
+    <label for="toolFreehand">Freehand</label>
+    <input type="radio" id="toolText" name="tool" value="text" onchange="setTool(this.value)" />
+    <label for="toolText">Text</label>
+    <input type="radio" id="toolErase" name="tool" value="erase" onchange="setTool(this.value)" />
+    <label for="toolErase">Erase</label>
+    <br />
+    <button id="finish" type="button" onclick="sketch.Finish()" disabled>Finish</button>
+    <button id="undo" type="button" onclick="sketch.Undo()">Undo</button>
+    <button id="redo" type="button" onclick="sketch.Redo()">Redo</button>
+    <button id="clear" type="button" onclick="sketch.Clear()">Clear</button>
+    <button id="download" type="button" onclick="download()">Download</button>
+    <input type="color" id="color" value="#d03030" onchange="setColor(this.value)" title="Color of new drawings" />
+    &nbsp;
+    <label for="system">Map</label>
+    <select id="system" onchange="setSystem(this.value)">
+        <option value="4326" selected>WGS84 (EPSG 4326)</option>
+        <option value="3857">Web Mercator (EPSG 3857)</option>
+        <option value="2180">Poland CS92 (EPSG 2180)</option>
+    </select>
+</div>
+
+<gis-viewer-web id="@Model.GIS.Id" mode="Drag" width="640px" height="420px" image-format="Png" border-style="solid" border-color="#999999" border-width="1px" on-load="GIS_Load(@Model.GIS.Name)">
+</gis-viewer-web>
+
+<div class="desc">
+    <label for="file">Show a file:</label>
+    <input type="file" id="file" accept=".geojson,.json,.kml,.gpx,.gml,.dxf,.zip" onchange="openFile(this)" />
+    <span id="fileStatus" style="color:#777"></span>
+    <br />
+    <span id="count" style="color:#777"></span>
+    <br />
+    <textarea id="geojson" rows="8" cols="80" readonly spellcheck="false"></textarea>
+</div>
+
+<div class="desc">
+    <hr />
+    <p>
+        Choose a tool and draw on the map. A point and a text are placed with a click. A line and a polygon get a
+        point with each click and end with a double click, with Enter or with Finish; a polygon also ends with a
+        click on its first point. A rectangle, a circle and a freehand line are drawn with a drag, which goes on
+        when the mouse leaves the map; Shift draws a square. The map can be moved between the clicks of a line.
+    </p>
+    <p>
+        Click the map to give it the keys: Escape cancels the drawing in progress, Backspace removes its last
+        point, Ctrl+Z undoes and Ctrl+Y redoes.
+    </p>
+    <p>
+        The drawings are GeoJSON with longitude and latitude in WGS84, shown below and ready to download. A file
+        chosen above (GeoJSON, KML, GPX, GML, DXF, or a zip with a shapefile) is read by the server and shown over
+        the map. When the map gets another coordinate system, the drawings and the file are shown in it: the
+        browser projects them for WGS84 and Web Mercator, the server for Poland CS92.
+    </p>
+    <hr />
+</div>

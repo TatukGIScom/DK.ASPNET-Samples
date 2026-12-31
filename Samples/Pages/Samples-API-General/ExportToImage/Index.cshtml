@@ -1,0 +1,65 @@
+﻿@page
+@model Samples.Pages.Samples_API_General.ExportToImage.IndexModel
+@{
+    ViewData["Title"] = "Export to image";
+}
+
+<h1>Export to image</h1>
+<h2 class="comment"><a href="../Samples-API-General">General API samples</a></h2>
+<p class="comment">
+    Move the map to the view you want, choose the format, the width and the density, and download it. The server
+    draws the visible extent again at that size (TGIS_ViewerWeb.ExportToImage) and sends the file as a download;
+    the file is deleted on the server at once. A GeoTIFF keeps the coordinates of the map.
+</p>
+
+<div class="export-form mb-2">
+    <img id="GIS_FullExtent" gis-command="FullExtent" gis-for="GIS" src="~/Images/fullextent.gif" alt="Full extent" />
+    <img id="GIS_ZoomIn" gis-command="ZoomIn" gis-for="GIS" src="~/Images/zoomin.gif" alt="Zoom in" />
+    <img id="GIS_ZoomOut" gis-command="ZoomOut" gis-for="GIS" src="~/Images/zoomout.gif" alt="Zoom out" />
+    <label>
+        Format
+        <select id="cbFormat">
+            <option value="png">PNG</option>
+            <option value="jpg">JPEG</option>
+            <option value="tif">GeoTIFF</option>
+        </select>
+    </label>
+    <label>Width <input id="edWidth" type="number" min="64" max="4096" step="64" value="1024" /> px</label>
+    <label>
+        Density
+        <select id="cbDpi">
+            <option value="96">96 dpi (screen)</option>
+            <option value="150">150 dpi</option>
+            <option value="300">300 dpi (print)</option>
+        </select>
+    </label>
+    <a id="lnkExport" class="btn btn-sm btn-secondary" href="#" download>Download</a>
+</div>
+
+<gis-viewer-web id="GIS" width="640px" height="400px" image-format="Png" border-style="solid" border-color="#999999" border-width="1px"
+                project="~/App_Data/Poland/DCW/poland.ttkproject" mode="Drag" release-on-leave="true">
+</gis-viewer-web>
+
+<style>
+    .export-form { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; align-items: center; }
+    .export-form input[type=number] { width: 5.5rem; margin-left: 0.3rem; }
+    .export-form select { margin-left: 0.3rem; }
+</style>
+
+<script type="text/javascript">
+    (function () {
+        const $ = (id) => document.getElementById(id);
+        // the address of the download: the page handler Export with the viewer and the choices of the form
+        function exportUrl() {
+            const q = new URLSearchParams({
+                handler: "Export", id: GIS.Id, format: $("cbFormat").value, width: $("edWidth").value,
+                dpi: $("cbDpi").value
+            });
+            return "?" + q.toString();
+        }
+        $("lnkExport").addEventListener("click", function () {
+            this.href = exportUrl();
+            this.download = "map." + $("cbFormat").value;
+        });
+    })();
+</script>

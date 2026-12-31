@@ -1,0 +1,143 @@
+﻿@page
+@using TatukGIS.NDK.ASPNET.Controllers
+@model Samples.Pages.Samples_API_Special.SelectBy.IndexModel
+@{
+    ViewData["Title"] = "Home page";
+}
+
+<script type="text/javascript">
+    function GIS_FullExtent_Click() {
+        GIS.SendGisCommand("FullExtent");
+    }
+    function GIS_ZoomIn_Click() {
+        GIS.SendGisCommand("ZoomIn");
+    }
+    function GIS_ZoomOut_Click() {
+        GIS.SendGisCommand("ZoomOut");
+    }
+    function updateInfo(id) {
+        switch (id) {
+            case "1": {
+                $("#Lbl_Desc_1").text("Select by line:");
+                $("#Lbl_Desc_2").text("Click first point");
+            }; break;
+            case "2": {
+                $("#Lbl_Desc_1").text("Select by circle:");
+                $("#Lbl_Desc_2").text("Click first point");
+            }; break;
+            case "3": {
+                $("#Lbl_Desc_1").text("Select by rectangle:");
+                $("#Lbl_Desc_2").text("Click first point");
+            }; break;
+            default:
+        }
+    }
+
+    function btnOptionClick(_option) {
+        GIS.SendToHandler("?handler=OptionsClick", { gis_id: GIS.Id, option: _option });
+        updateInfo(_option);
+    }
+
+    function GIS_Load() {
+        GIS.OnAfterSelect = (idGis) => {
+            var cnt = parseInt($("#PointsCount").val());
+            if (cnt > 1) {
+                $("#CountiesList").show();
+            }
+            else
+                $("#CountiesList").hide();
+
+            if (cnt == 0)
+                $("#Lbl_Desc_2").text("Click first point");
+            if (cnt == 1)
+                $("#Lbl_Desc_2").text("Click second point");
+        };
+    }
+
+</script>
+
+<h1>Select by Line, Rectangle, or Circle</h1>
+<h2 class="comment"><a href="../Samples-API-Special">Special API samples</a></h2>
+<br />
+
+<table cellspacing="0" cellpadding="0" border="0">
+    <tbody>
+        <tr>
+            <td>
+                <div id="UpdatePanel1" class="form-group mb-2 mr-sm-2">
+                    <img id="GIS_FullExtent" onclick="GIS_FullExtent_Click()" src="~/Images/fullextent.gif" />
+                    <img id="GIS_ZoomIn" onclick="GIS_ZoomIn_Click()" src="~/Images/zoomin.gif" />
+                    <img id="GIS_ZoomOut" onclick="GIS_ZoomOut_Click()" src="~/Images/zoomout.gif" />
+                </div>
+            </td>
+        </tr>
+        <tr>
+            <td>
+                <gis-viewer-web id="@Model.GIS.Id" height="320px" width="480px" image-format="Png" border-style="solid" border-color="#999999" border-width="1px" on-load="GIS_Load()">
+                </gis-viewer-web>
+            </td>
+        </tr>
+    </tbody>
+</table>
+
+<div id="UpdatePanel2">
+
+    <table id="GIS_Options">
+        <tbody>
+            <tr>
+                <td>
+                    <input id="Options0" type="radio" name="GIS_Options" value="1" onclick="btnOptionClick(this.value)" checked="checked" />
+                    <label id="Options0">Line</label>
+                </td>
+                <td>
+                    <input id="Options1" type="radio" name="GIS_Options" value="2" onclick="btnOptionClick(this.value)" />
+                    <label id="Options1">Circle</label>
+                </td>
+                <td>
+                    <input id="Options2" type="radio" name="GIS_Options" value="3" onclick="btnOptionClick(this.value)" />
+                    <label id="Options2">Rectangle</label>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <input id="PointsCount" type="hidden" value="0" />
+</div>
+
+<div id="UpdatePanel3">
+
+    <table id="Table_Desc" style="background-color:#CCCCCC;border-color:#999999;border-width:1px;border-style:solid;width:484px;">
+        <tbody>
+            <tr>
+                <td>
+                    <span id="Lbl_Desc_1" style="font-weight:bold;">Select by line:</span>
+                    <br>
+                    <span id="Lbl_Desc_2">Click first Point</span>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+
+</div>
+
+<div id="CountiesList" style="display:none">
+    <span class="bold">Selected counties:</span>
+    <br />
+    <table id="CountiesTable" cellspacing="0" style="border-collapse:collapse;">
+    </table>
+</div>
+
+<div class="desc">
+    <hr />
+    <p>
+        This interactive TatukGIS Developer Kernel for ASP.NET sample demonstrates the use of
+        ASP.NET technology to allow the on-line user to select vector shapes using
+        a line, rectangle, or circle drawn by the on-line user.
+    </p>
+    <p>
+        Simply pick a selection mode – line, rectangle, or circle – and click on two locations
+        on the map to form the selection figure. The shapes that are selected (which overlap
+        the selection line, rectangle, or circle) become highlighted on the map and the names
+        of each selected shape will be listed in the box below the map.
+    </p>
+    <hr />
+</div>

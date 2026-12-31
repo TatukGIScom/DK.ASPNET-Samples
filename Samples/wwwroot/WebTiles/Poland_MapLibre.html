@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<!-- WebTiles sample client: the tiles of the TatukGIS tile service (map "poland", Startup: AddGisTiles and
+     MapGisTiles) shown with MapLibre GL JS over OpenStreetMap. The raster source of the Poland tiles reads the
+     TileJSON of the map (/tatukgis/tiles/poland): its tile URL, levels, bounds and attribution. -->
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>MapLibre: Poland tiles</title>
+    <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.2/dist/maplibre-gl.css"
+          integrity="sha384-uTttxo/aOKbdE5RlD/SPzSDoDmNvGlUYPjONi2MN/b7c9HPSvW07OIuyP7uL6jxK" crossorigin="anonymous" />
+    <script src="https://unpkg.com/maplibre-gl@5.24.2/dist/maplibre-gl.js"
+            integrity="sha384-X6kbdejl82fAIaiA17OIV7LfhWyT6rQvwuUjE6h1+vcrMM+DMjVkzy6lgHDrNksF" crossorigin="anonymous"></script>
+    <style>
+        html, body { height: 100%; margin: 0; }
+        #map { height: 100%; }
+    </style>
+</head>
+<body>
+    <div id="map"></div>
+    <script>
+        // the TileJSON of the map, relative to this page, so it works under any application path; @2x tiles on a
+        // screen with a device pixel ratio of 2 or more
+        var tileJson = new URL('../tatukgis/tiles/poland' + (window.devicePixelRatio >= 2 ? '?scale=2' : ''),
+                               window.location.href).href;
+
+        var map = new maplibregl.Map({
+            container: 'map',
+            center: [19.4, 52.0],
+            zoom: 5,
+            style: {
+                version: 8,
+                sources: {
+                    osm: {
+                        type: 'raster',
+                        tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'],
+                        tileSize: 256,
+                        maxzoom: 19,
+                        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+                    },
+                    poland: { type: 'raster', url: tileJson, tileSize: 256 }
+                },
+                layers: [
+                    { id: 'osm', type: 'raster', source: 'osm' },
+                    { id: 'poland', type: 'raster', source: 'poland', paint: { 'raster-opacity': 0.85 } }
+                ]
+            }
+        });
+        map.addControl(new maplibregl.NavigationControl());
+    </script>
+</body>
+</html>

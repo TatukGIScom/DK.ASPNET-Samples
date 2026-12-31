@@ -1,0 +1,65 @@
+﻿@page
+@model Samples.Pages.Samples_API_Special.Rest.Geometry.Length.IndexModel
+@{
+    ViewData["Title"] = "Home page";
+}
+
+<h1>REST interface: Geometry/Length</h1>
+<h2 class="comment"><a href="../Geometry">Level UP</a></h2>
+<br />
+<p>
+    Use this interface to obtain Length (or Perimeter) of the Geometry.
+</p>
+<h2>Request</h2>
+<table>
+    <tr>
+        <td style="width: 120px"><b>Parameter</b></td>
+        <td style="width: 440px"><b>Description</b></td>
+    </tr>
+    <tr>
+        <td>CS</td>
+        <td>Coordinate System code (EPSG number expected)</td>
+    </tr>
+    <tr>
+        <td>Geometry</td>
+        <td>Geometry in a <a href="http://geojson.org/" target="_blank">GeoJSON</a> format</td>
+    </tr>
+</table>
+
+<h2>Response</h2>
+<table>
+    <tr>
+        <td style="width: 120px"><b>Parameter</b></td>
+        <td style="width: 440px"><b>Description</b></td>
+    </tr>
+    <tr>
+        <td>Status</td>
+        <td>Status of operation: <em>true</em>|<em>false</em></td>
+    </tr>
+    <tr>
+        <td>Result</td>
+        <td>Length in meters</td>
+    </tr>
+    <tr>
+        <td>Message</td>
+        <td>Additional message of error or operation hit</td>
+    </tr>
+</table>
+
+<h2>Sample</h2>
+<p>
+    @{
+        var request = HttpContext.Request;
+        UriBuilder uriBuilder = new UriBuilder()
+        {
+            Scheme = request.Scheme,
+            Host = request.Host.Host,
+            Port = request.Host.Port ?? -1,
+            Path = request.Path.ToString(),
+            Query = "CS=4326&Geometry={'type':'Polygon','coordinates':[[[18.5431723115453,54.52247522415],[18.5432751102342,54.5217414936695],[18.5430476407948,54.5216602493454],[18.5426430076573,54.5215726576274],[18.5424964648453,54.5224447580948],[18.5427895504692,54.5224701464757],[18.5431723115453,54.52247522415]]]}"
+        };
+        var surl = uriBuilder.Uri.AbsoluteUri;
+    }
+
+    <a href="@surl">@surl</a>
+</p>

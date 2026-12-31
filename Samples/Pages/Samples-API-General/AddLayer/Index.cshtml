@@ -1,0 +1,52 @@
+﻿@page
+@using TatukGIS.NDK.ASPNET.Controllers
+@model Samples.Pages.Samples_API_General.AddLayer.IndexModel
+@{
+    ViewData["Title"] = "Home page";
+}
+
+<script type="text/javascript">
+    function GIS_FullExtent_Click() {
+        GIS.SendGisCommand("FullExtent");
+    }
+    function GIS_ZoomIn_Click() {
+        GIS.SendGisCommand("ZoomIn");
+    }
+    function GIS_ZoomOut_Click() {
+        GIS.SendGisCommand("ZoomOut");
+    }
+</script>
+
+<h1>Programmatically Add Layer</h1>
+<h2 class="comment"><a href="../Samples-API-General">General API samples</a></h2>
+<br />
+
+    <table style="width: 237px; height: 204px" cellspacing="0" cellpadding="0" border="0">
+        <tbody>
+            <tr>
+                <td>
+                    <div id="UpdatePanel1" class="form-group mb-2 mr-sm-2">
+                        <img id="GIS_FullExtent" onclick="GIS_FullExtent_Click()" src="~/Images/fullextent.gif" />
+                        <img id="GIS_ZoomIn" onclick="GIS_ZoomIn_Click()" src="~/Images/zoomin.gif" />
+                        <img id="GIS_ZoomOut" onclick="GIS_ZoomOut_Click()" src="~/Images/zoomout.gif" />
+                    </div>
+                </td>
+            </tr>
+            <tr>
+                <td>
+                    <gis-viewer-web id="@Model.GIS.Id" height="320px" width="480px" image-format="Png" hidpi="true" border-style="solid" border-color="#999999" border-width="1px">
+                    </gis-viewer-web>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <div class="desc">
+        <p>
+            <hr />
+        <p>
+            This sample (specifically the sample code) shows how to programmatically
+            create and add a layers.
+        </p>
+        <hr />
+        </p>
+    </div>

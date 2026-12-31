@@ -1,0 +1,207 @@
+﻿@page
+@using TatukGIS.NDK.ASPNET.Controllers
+@model Samples.Pages.Samples_API_General.Geocoding.IndexModel
+@{
+    ViewData["Title"] = "Home page";
+}
+
+<script type="text/javascript">
+    function GIS_FullExtent_Click() {
+        GIS.SendGisCommand("FullExtent");
+    }
+    function GIS_ZoomIn_Click() {
+        GIS.SendGisCommand("ZoomIn");
+    }
+    function GIS_ZoomOut_Click() {
+        GIS.SendGisCommand("ZoomOut");
+    }
+
+    function updateResponse(tableId) {
+        var res = document.getElementById(getFldSt("GIS")).value;
+        // field=val1,val2;
+        if (res === undefined) return;
+        var rarr = res.split(";");
+        for (var i = 0; i < rarr.length; i++) {
+            var tarr = rarr[i].split("=");
+            var ctrl = document.getElementById(tarr[0]);
+            if (ctrl !== null) {
+                if (ctrl.id === tableId) {
+                    var values = JSON.parse(tarr[1]);
+                    var trHTML = "";
+                    for (var j = 0; j < values.length; j++) {
+                        trHTML = trHTML + '<tr><td>' + values[j] + '</td></tr>';
+                    }
+                    ctrl.innerHTML = trHTML;
+                    $("#Route").show();
+                }
+                else
+                    ctrl.value = tarr[1];
+            }
+        }
+    }
+
+    function updateInternalFields(idGis, res) {
+        for (let name in res) {
+            const elem = document.getElementById(name);
+            if (elem !== null) {
+                const val = res[name];
+                if ((val !== null) && (val.startsWith('style.'))) {
+                    // style.background-image:url("ImageUrl")
+                    const estyle = val.slice(6);
+                    const sarr = estyle.split(":");
+                    elem.style[sarr[0]] = sarr[1];
+                } else if ((val !== null) && (val.startsWith('src.'))) {
+                    // src."ImageUrl"
+                    const src = val.slice(4);
+                    elem.src = src;
+                } else {
+                    elem.value = val;
+                }
+            }
+        }
+        TatukGIS_endRequest(idGis);
+    }
+
+    completed = (xhr, status) => {
+        
+        var response = xhr.responseJSON;
+        updateInternalFields("GIS", response);
+        updateResponse("RouteTable");
+    };
+</script>
+
+<h1>Geocoding and Routing</h1>
+<h2 class="comment"><a href="../Samples-API-General">General API samples</a></h2>
+<br />
+
+<table cellspacing="0" cellpadding="0" border="0">
+    <tbody>
+        <tr>
+            <td>
+                <div id="UpdatePanel1" class="form-group mb-2 mr-sm-2">
+                    <img id="GIS_FullExtent" onclick="GIS_FullExtent_Click()" src="~/Images/fullextent.gif" />
+                    <img id="GIS_ZoomIn" onclick="GIS_ZoomIn_Click()" src="~/Images/zoomin.gif" />
+                    <img id="GIS_ZoomOut" onclick="GIS_ZoomOut_Click()" src="~/Images/zoomout.gif" />
+                </div>
+            </td>
+        </tr>
+        <tr>
+            <td>
+                <gis-viewer-web id="@Model.GISId" height="320px" width="480px" image-format="Png" border-style="solid" border-color="#999999" border-width="1px">
+                </gis-viewer-web>
+            </td>
+        </tr>
+    </tbody>
+</table>
+
+<form asp-page-handler="OnPost" method="post" data-ajax="true" data-ajax-method="post" data-ajax-begin="TatukGIS_beginRequest('GIS');" data-ajax-complete="completed">
+    <div id="UpdatePanel2">
+        <input type="hidden" asp-for="@Model.GISId" value="@Model.GISId" />
+        <div id="Panel1">
+
+            <div class="form-group form-control-sm">
+                <div class="form-inline mb-2 mr-sm-2">
+                    <label class="mr-sm-2" for="FromAddress">From:</label>
+                    <input class="form-control" asp-for="@Model.FromAddress" />
+                    <label class="mr-sm-2" for="FromAddress"> </label>
+                    <input type="submit" class="btn btn-primary" asp-for="@Model.RouteOperation" value="Find Address" />
+                </div>
+            </div>
+            <div class="form-group form-control-sm">
+                <div class="form-inline">
+                    <label class="mr-sm-2" for="ToAddress">To:</label>
+                    <input class="form-control" asp-for="@Model.ToAddress" />
+                    <label class="mr-sm-2" for="FromAddress"> </label>
+                    <input type="submit" class="btn btn-danger" asp-for="@Model.RouteOperation" value="Find Route" />
+                </div>
+            </div>
+
+            <span id="Label1" style="font-weight:bolder;">Preference / Cost Level</span>
+            <br />
+            <div class="mb-2 mr-sm-2">
+                <span id="Label2">Main roads :</span>
+                <br />
+                @foreach (var pref in Model.Preferences)
+                {
+                    <input type="radio" asp-for="MainRoadPreference" value="@pref.Value" id="prefm@(pref.Text)" />
+                    <label for="prefm@(pref.Text)">@pref.Text</label>
+                }
+            </div>
+            <div class="mb-2 mr-sm-2">
+                <span id="Label3">Local roads :</span>
+                <br />
+                @foreach (var pref in Model.Preferences)
+                {
+                    <input type="radio" asp-for="LocalRoadPreference" value="@pref.Value" id="prefl@(pref.Text)" />
+                    <label for="prefl@(pref.Text)">@pref.Text</label>
+                }
+            </div>
+        </div>
+    </div>
+</form>
+
+<div id="Route" style="display:none">
+    <span class="bold">ROUTE:</span>
+    <br />
+    <table id="RouteTable" cellspacing="0" style="border-collapse:collapse;">
+    </table>
+</div>
+
+<div class="desc">
+    <hr />
+    <p>
+        This sample shows how to programmatically create a web-based geocoding and
+        routing solution. This sample demonstrates in particular:
+    </p>
+    <ul>
+        <li>
+            using the TGIS_Geocoding class
+        </li>
+        <li>
+            using the TGIS_ShortestPath class
+        </li>
+        <li>
+            street address querying
+        </li>
+        <li>
+            optimal routing using StartPos and StopPos features
+        </li>
+        <li>
+            cost based routing
+        </li>
+    </ul>
+    <p>
+        Cost based routing is of particular interest, because it allows the on-line
+        user to specify a cost (or preference) factor for each road type. (This
+        particular TIGER sample contains only two road types, one representing local
+        streets and one representing main roads.) For instance, if the speed limit is
+        higher on the main roads than on the local streets, the major roads can be
+        assigned a lower cost (higher preference) factor than the local streets. The
+        result is that the "optimal route" is calculated taking this preference into
+        consideration, not simply the shortest route.
+    </p>
+    <p>
+        To use this sample, first identify the starting position by entering one of
+        the following in the "From:" field: a street name, street name and number,
+        or the names of two streets which intersect at some point. To just query for
+        the map location of this place, click on the "Find Address" button.
+    </p>
+    <p>
+        Use the same method to specify a second location in the "To:" field and then
+        click on the "Find Route" button to calculate the optimal route between the
+        two map locations which reflects on the preference (cost) settings. The starting
+        location is presented on the map by the green point, the destination location is
+        presented by the red point, and the route between the two locations is presented
+        by the red line.
+    </p>
+    <p>
+        Just entering the first few letters of a street name generally works fine. When
+        entering only a street name with no address number, the query will return the
+        first segment of the specified street contained in the database. (This is because
+        each street segment in a raw TIGER dataset is a separate record.) When entering
+        the names of two intersecting streets in one field to specify a location, use
+        "&nbsp;&amp;&nbsp;" to separate the names. An example would be
+        "Lafayette &amp; Illinois".
+    </p>
+    <hr />
+</div>
